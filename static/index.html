@@ -64,14 +64,14 @@
             <p id="opalUnavailable" class="appearance-hint" role="status" hidden>OpalGL could not load its refraction shader. Standard surfaces are shown.</p>
             <div class="appearance-tabs" role="tablist" aria-label="Appearance sections">
               <button id="backgroundTab" type="button" role="tab" aria-selected="true" aria-controls="backgroundSection">Background</button>
-              <button id="glassTab" type="button" role="tab" aria-selected="false" aria-controls="glassSection" tabindex="-1">Material</button>
+              <button id="glassTab" type="button" role="tab" aria-selected="false" aria-controls="glassSection" tabindex="-1">Glass</button>
               <button id="motionTab" type="button" role="tab" aria-selected="false" aria-controls="motionSection" tabindex="-1">Motion</button>
               <button id="presetsTab" type="button" role="tab" aria-selected="false" aria-controls="presetsSection" tabindex="-1">Presets</button>
             </div>
           </div>
           <div class="appearance-scroll">
             <div id="backgroundSection" role="tabpanel" aria-labelledby="backgroundTab">
-              <fieldset class="appearance-wallpapers">
+              <fieldset class="appearance-options">
                 <legend>Wallpaper</legend>
                 <div class="appearance-kind">
                   <label><input type="radio" name="wallpaperKind" value="lines" checked> Lines</label>
@@ -102,13 +102,14 @@
               <div id="backgroundEffects"></div>
             </div>
             <div id="glassSection" role="tabpanel" aria-labelledby="glassTab" hidden>
-              <label class="appearance-range-label" for="appearanceMaterial">Surface material</label>
-              <select id="appearanceMaterial" class="input">
-                <option value="standard">Standard</option>
-                <option value="liquid" selected>LiquidGL</option>
-                <option value="opal">OpalGL</option>
-              </select>
-              <p id="standardSettings" class="appearance-hint" hidden>Solid surfaces with no refraction.</p>
+              <label class="appearance-check"><input id="glassEnabled" type="checkbox" checked> Enable glass</label>
+              <fieldset class="appearance-options" id="glassType">
+                <legend>Glass type</legend>
+                <div class="appearance-kind">
+                  <label><input type="radio" name="glassType" value="liquid" checked> Regular</label>
+                  <label><input type="radio" name="glassType" value="opal"> Opal</label>
+                </div>
+              </fieldset>
               <div id="liquidSettings"><div id="glassOptics"></div></div>
               <div id="opalSettings" hidden>
                 <label class="appearance-range-label" for="opalMode">Opal variant</label>

@@ -2,13 +2,14 @@
 
 ## Current build stage
 
-OpalGL is implemented and verified in the checkout. The installed PWA and
-public `main` do not contain the OpalGL changes yet.
+OpalGL is on `origin/main`. The Regular/Opal picker in Appearance → Glass is
+implemented and verified in the checkout.
 
 ## What was done
 
-- Added live Standard, LiquidGL, and OpalGL selection with saved material
-  settings. OpalGL's Milky and Black profiles use one shader and 1.5-second
+- Put the Regular (LiquidGL) and Opal (OpalGL) choices in the Glass tab. The
+  separate Enable glass checkbox preserves the chosen type when switching to
+  solid surfaces. OpalGL's Milky and Black profiles use one shader and 1.5-second
   parameter transitions. Both optical materials share FabGUI's viewport
   backdrop and support its existing wallpapers and video.
 - Added a reusable Qt Quick OpalGL component, QSB pack, and native preview.
@@ -53,6 +54,8 @@ public `main` do not contain the OpalGL changes yet.
 
 ## Verification
 
+- Chromium: checked the Regular/Opal picker, settings on both sides, disable
+  and re-enable across reloads, presets, and migration from the old selector.
 - OpalGL: Chromium exercised mode switching, system appearance, transitions
   and idle, reduced motion, tuning/reset, shader-load recovery, persistence,
   legacy LiquidGL settings, and scrolling and resizing at fractional DPRs.

@@ -136,7 +136,7 @@ To uninstall, use the browser's app menu to remove the desktop app. Run `systemc
 
 Click **Appearance** in the header. The panel opens to **Background**; use the tabs to switch sections. Choices are saved in this browser.
 
-- **Material** — choose **Standard** for solid surfaces, **LiquidGL** for glass, or **OpalGL** for polished translucent opal. LiquidGL retains its tint, frost, refraction, bevel, dispersion, specular, caustic, and ambient-bleed controls. Frost defaults to 6 px; set it to 0 for clear glass. An index of `1.00` gives no bending in LiquidGL.
+- **Glass** — choose **Regular** (LiquidGL) or **Opal** (OpalGL). Uncheck **Enable glass** for solid surfaces; enabling it again restores your chosen glass type. Regular glass has tint, frost, refraction, bevel, dispersion, specular, caustic, and ambient-bleed controls. Frost defaults to 6 px; set it to 0 for clear glass. An index of `1.00` gives no bending.
 - **Background** — choose **Lines**, **Video**, **Gold-Gate Dark**, **Gold-Gate Light**, or **40th Anniversary**. Select **Video** to upload a clip and manage playback, looping, and speed in the same place. The local server stores one video clip at a time. Wallpapers preview as you select them. Effects include dimming, bloom, procedural aurora, particles, film grain, and vignette.
 - **Motion** — control line and effects animation and scroll parallax. Decorative animation respects the browser's reduced-motion preference.
 - **Presets** — select **Clear Glass**, **Soft Frost**, or **Aurora Glow** to switch to LiquidGL without changing your wallpaper or video. **Save custom preset** saves the current appearance, including its material, under a name. **Reset to defaults** keeps your custom presets and uploaded video. **Restore saved appearance** applies the last custom preset you saved.
@@ -145,7 +145,7 @@ The WebGL 2 renderer adapts the optics from [NaughtyDuk's liquidGL](https://gith
 
 ### OpalGL
 
-Choose **Appearance → Material → OpalGL**. **Day** uses Milky Opal, a bright pearlescent substrate with dark text. **Night** uses Black Opal, a charcoal substrate with electric blue, violet, cyan, emerald, and occasional amber mineral pockets and light text. **Automatic** follows the system color scheme reported by your browser. Variant changes interpolate the same shader’s parameters over 1.5 seconds, or switch immediately with reduced motion enabled.
+Choose **Appearance → Glass → Opal**. **Day** uses Milky Opal, a bright pearlescent substrate with dark text. **Night** uses Black Opal, a charcoal substrate with electric blue, violet, cyan, emerald, and occasional amber mineral pockets and light text. **Automatic** follows the system color scheme reported by your browser. Variant changes interpolate the same shader’s parameters over 1.5 seconds, or switch immediately with reduced motion enabled.
 
 Refraction strength, substrate density, internal scattering, spectral intensity, mineral scale, and internal depth update live. **Reset material defaults** resets these controls and returns the variant to Automatic; it keeps the current wallpaper and your LiquidGL settings. The built-in wallpapers and video stay visible through the material. For a clear comparison, choose a wallpaper with distinct edges and move **Refraction strength** between zero and its default.
 

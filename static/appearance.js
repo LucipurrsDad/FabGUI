@@ -45,7 +45,7 @@ const ranges = {
     ["videoSpeed", "videoSpeed", "Video speed", .25, 2, .25, 1, (value) => `${value}×`],
   ],
 };
-const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop"];
+const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop", "glassEnabled"];
 const defaults = {
   wallpaperKind: "lines", videoSrc: "", material: "liquid", opalMode: "automatic",
   ...Object.fromEntries(checks.map((key) => [key, true])),
@@ -71,7 +71,8 @@ function normalize(stored = {}) {
   }
   if (["lines", "video", ...Object.keys(WALLPAPERS)].includes(stored.wallpaperKind)) settings.wallpaperKind = stored.wallpaperKind;
   if (typeof stored.videoSrc === "string") settings.videoSrc = stored.videoSrc;
-  if (["standard", "liquid", "opal"].includes(stored.material)) settings.material = stored.material;
+  if (stored.material === "standard") settings.glassEnabled = false;
+  if (["liquid", "opal"].includes(stored.material)) settings.material = stored.material;
   if (["automatic", "day", "night"].includes(stored.opalMode)) settings.opalMode = stored.opalMode;
   return settings;
 }
@@ -105,6 +106,7 @@ const video = byId("videoWallpaper");
 const image = byId("wallpaperImage");
 const picker = byId("appearancePresets");
 const backdropInputs = document.querySelectorAll('input[name="wallpaperKind"]');
+const glassTypeInputs = document.querySelectorAll('input[name="glassType"]');
 const scene = createGlassScene({
   canvas: byId("glassViewport"), image, video,
   grid: byId("resultsGrid"), paths: document.querySelectorAll("#lineArtwork path"),
@@ -178,12 +180,13 @@ function updateWallpaper() {
 
 function renderSettings() {
   const settings = appearance.current;
-  document.documentElement.dataset.material = settings.material;
-  byId("appearanceMaterial").value = settings.material;
+  const material = settings.glassEnabled ? settings.material : "standard";
+  document.documentElement.dataset.material = material;
+  byId("glassType").disabled = !settings.glassEnabled;
+  glassTypeInputs.forEach((input) => { input.checked = input.value === settings.material; });
   byId("opalMode").value = settings.opalMode;
-  byId("liquidSettings").hidden = settings.material !== "liquid";
-  byId("opalSettings").hidden = settings.material !== "opal";
-  byId("standardSettings").hidden = settings.material !== "standard";
+  byId("liquidSettings").hidden = material !== "liquid";
+  byId("opalSettings").hidden = material !== "opal";
   for (const [key, id, , , , , , format] of Object.values(ranges).flat()) {
     byId(id).value = settings[key];
     byId(`${id}Value`).value = format(settings[key]);
@@ -192,7 +195,7 @@ function renderSettings() {
   backdropInputs.forEach((input) => { input.checked = input.value === settings.wallpaperKind; });
   byId("restoreAppearance").disabled = !appearance.saved;
   updateWallpaper();
-  scene.update(settings);
+  scene.update({ ...settings, material });
   persist();
 }
 
@@ -283,7 +286,7 @@ async function updateSavedVideo(file) {
 
 addRanges();
 renderPresets();
-byId("appearanceMaterial").addEventListener("change", ({ target }) => edit("material", target.value));
+glassTypeInputs.forEach((input) => input.addEventListener("change", () => edit("material", input.value)));
 byId("opalMode").addEventListener("change", ({ target }) => edit("opalMode", target.value));
 byId("resetOpal").addEventListener("click", () => {
   for (const [key] of ranges.opalOptics) appearance.current[key] = defaults[key];
@@ -312,7 +315,7 @@ picker.addEventListener("change", () => {
     restoreSettings(appearance.custom[index].settings);
   } else {
     const visualDefaults = Object.fromEntries([...ranges.glassOptics, ...ranges.backgroundEffects].map(([key]) => [key, defaults[key]]));
-    restoreSettings({ ...appearance.current, ...visualDefaults, ...presets[index][1], material: "liquid" });
+    restoreSettings({ ...appearance.current, ...visualDefaults, ...presets[index][1], material: "liquid", glassEnabled: true });
   }
 });
 byId("saveAppearancePreset").addEventListener("submit", (event) => {
