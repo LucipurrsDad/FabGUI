@@ -25,6 +25,12 @@ FabGUI/
 │   └── screenshots/
 │       ├── fabgui-glass-demo.gif        Looping liquid-glass demo for the README
 │       └── fabgui-pre-liquid-glass.png  Screenshot of the original UI
+├── qt/
+│   └── opalGL/
+│       ├── OpalMaterial.qml           Reusable Qt Quick material and appearance transition
+│       ├── Preview.qml                Native preview with a movable backdrop reference
+│       ├── opal.frag                  Qt fragment stage using the shared optical shader
+│       └── opal.frag.qsb              Compiled Qt shader pack
 └── static/
     ├── LIQUIDGL-NOTICE.txt             Attribution for the adapted LiquidGL optics
     ├── app.js                         Library, filters, jobs, downloads and authentication UI
@@ -46,10 +52,12 @@ FabGUI/
     │   ├── fabgui-512.png               512 px application icon
     │   ├── fabgui-maskable-512.png      512 px maskable application icon
     │   └── fabgui.svg                  Translucent graphite FabGUI icon source
-    └── liquidGL/
-        ├── LICENSE                     LiquidGL's MIT license
-        ├── fabgui-glass.js              Shared WebGL 2 shaders and optical passes
-        └── glass-scene.js               Viewport geometry, backdrop, video and invalidation
+    ├── liquidGL/
+    │   ├── LICENSE                     LiquidGL's MIT license
+    │   ├── fabgui-glass.js              Shared WebGL 2 shaders and optical passes
+    │   └── glass-scene.js               Viewport geometry, backdrop, video and invalidation
+    └── opalGL/
+        └── opal.glsl                    Shared OpalGL refraction, scattering and spectral shader
 ```
 
 The installed service reads `server.py`, `static/`, `settings.json`, and the

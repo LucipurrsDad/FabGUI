@@ -22,6 +22,14 @@ const ranges = {
     ["caustics", "glassCaustics", "Caustic shimmer", 0, 1, .01, 0, percent],
     ["colorBleed", "glassBleed", "Ambient color bleed", 0, 1, .01, 0, percent],
   ],
+  opalOptics: [
+    ["opalRefraction", "opalRefraction", "Refraction strength", 0, 1.5, .01, .86, percent],
+    ["opalDensity", "opalDensity", "Substrate density", .25, 1.8, .01, 1, percent],
+    ["opalScattering", "opalScattering", "Internal scattering", 0, 1, .01, .48, percent],
+    ["opalSpectrum", "opalSpectrum", "Spectral intensity", 0, 1.5, .01, .84, percent],
+    ["opalScale", "opalScale", "Mineral scale", 16, 160, 1, 62, pixels],
+    ["opalDepth", "opalDepth", "Internal depth", .15, 2, .01, 1, percent],
+  ],
   backgroundEffects: [
     ["dim", "wallpaperDim", "Background dimming", 0, 70, 1, 24, (value) => `${value}%`],
     ["bloom", "wallpaperBloom", "Background bloom", 0, 1, .01, 0, percent],
@@ -39,7 +47,7 @@ const ranges = {
 };
 const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop"];
 const defaults = {
-  wallpaperKind: "lines", videoSrc: "",
+  wallpaperKind: "lines", videoSrc: "", material: "liquid", opalMode: "automatic",
   ...Object.fromEntries(checks.map((key) => [key, true])),
   ...Object.fromEntries(Object.values(ranges).flat().map(([key, , , , , , initial]) => [key, initial])),
 };
@@ -63,6 +71,8 @@ function normalize(stored = {}) {
   }
   if (["lines", "video", ...Object.keys(WALLPAPERS)].includes(stored.wallpaperKind)) settings.wallpaperKind = stored.wallpaperKind;
   if (typeof stored.videoSrc === "string") settings.videoSrc = stored.videoSrc;
+  if (["standard", "liquid", "opal"].includes(stored.material)) settings.material = stored.material;
+  if (["automatic", "day", "night"].includes(stored.opalMode)) settings.opalMode = stored.opalMode;
   return settings;
 }
 
@@ -98,7 +108,11 @@ const backdropInputs = document.querySelectorAll('input[name="wallpaperKind"]');
 const scene = createGlassScene({
   canvas: byId("glassViewport"), image, video,
   grid: byId("resultsGrid"), paths: document.querySelectorAll("#lineArtwork path"),
-  onFailure(error) { console.error("FabGUI liquid glass:", error); },
+  onFailure(error) { console.error("FabGUI optical rendering:", error); },
+  onOpalFailure(error) {
+    byId("opalUnavailable").hidden = !error;
+    if (error) console.error("FabGUI OpalGL:", error);
+  },
 });
 Object.defineProperty(window, "__fabguiGlass", { get: () => scene.stats });
 
@@ -164,6 +178,12 @@ function updateWallpaper() {
 
 function renderSettings() {
   const settings = appearance.current;
+  document.documentElement.dataset.material = settings.material;
+  byId("appearanceMaterial").value = settings.material;
+  byId("opalMode").value = settings.opalMode;
+  byId("liquidSettings").hidden = settings.material !== "liquid";
+  byId("opalSettings").hidden = settings.material !== "opal";
+  byId("standardSettings").hidden = settings.material !== "standard";
   for (const [key, id, , , , , , format] of Object.values(ranges).flat()) {
     byId(id).value = settings[key];
     byId(`${id}Value`).value = format(settings[key]);
@@ -263,6 +283,12 @@ async function updateSavedVideo(file) {
 
 addRanges();
 renderPresets();
+byId("appearanceMaterial").addEventListener("change", ({ target }) => edit("material", target.value));
+byId("opalMode").addEventListener("change", ({ target }) => edit("opalMode", target.value));
+byId("resetOpal").addEventListener("click", () => {
+  for (const [key] of ranges.opalOptics) appearance.current[key] = defaults[key];
+  edit("opalMode", defaults.opalMode);
+});
 for (const key of checks) byId(key).addEventListener("change", (event) => edit(key, event.target.checked));
 backdropInputs.forEach((input) => input.addEventListener("change", () => edit("wallpaperKind", input.value)));
 byId("chooseVideo").addEventListener("click", () => byId("videoFile").click());
@@ -286,7 +312,7 @@ picker.addEventListener("change", () => {
     restoreSettings(appearance.custom[index].settings);
   } else {
     const visualDefaults = Object.fromEntries([...ranges.glassOptics, ...ranges.backgroundEffects].map(([key]) => [key, defaults[key]]));
-    restoreSettings({ ...appearance.current, ...visualDefaults, ...presets[index][1] });
+    restoreSettings({ ...appearance.current, ...visualDefaults, ...presets[index][1], material: "liquid" });
   }
 });
 byId("saveAppearancePreset").addEventListener("submit", (event) => {

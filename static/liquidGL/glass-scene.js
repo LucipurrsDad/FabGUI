@@ -2,6 +2,7 @@ import { LiquidGlass } from "./fabgui-glass.js";
 
 const LINE_COLORS = ["#6e9cc8", "#a484c6", "#68c4ae", "#ca9c76", "#aeaed0", "#76bae4", "#d490b0", "#84d09c"];
 const FRAME_INTERVAL = 1000 / 30;
+const BACKDROP_EFFECTS = ["dim", "bloom", "aurora", "particles", "grain", "vignette", "effectsMotion"];
 
 // Retain the original line wallpaper paths and timing. Rasterize only the
 // art into a small reusable texture; glass never snapshots the page DOM.
@@ -58,12 +59,13 @@ function bounds(element, offsetX, offsetY) {
   return [left + offsetX, top + offsetY, width, height, Math.min(radius, width / 2, height / 2)];
 }
 
-export function createGlassScene({ canvas, image, video, grid, paths, onFailure }) {
+export function createGlassScene({ canvas, image, video, grid, paths, onFailure, onOpalFailure }) {
   const stage = canvas.parentElement;
   const root = document.documentElement;
   const opticalCanvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(1, 1) : null;
   const output = canvas.getContext("bitmaprenderer");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const darkAppearance = matchMedia("(prefers-color-scheme: dark)");
   const makeLines = lineWallpaper(paths);
   const regular = [...document.querySelectorAll("#filterPanel, .auth-card")];
   const floating = [...document.querySelectorAll("header.top, .save-location, .appearance-popover, #downloadsPanel, .modal-card, #toast")];
@@ -83,6 +85,13 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure 
   let videoDirty = false;
   let lastVideoUpload = -Infinity;
   let needsPaint = true;
+  let platesDirty = true;
+  let plateRevision = 0;
+  let opalSource;
+  let opalRequest;
+  let opalFailed = false;
+  let night = null;
+  let transition;
   let dprQuery;
   const menu = document.querySelector("#appearanceMenu");
 
@@ -115,7 +124,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure 
     });
   }
 
-  function overlay(element, box, force) {
+  function overlay(element, box) {
     const { scaleX, scaleY } = renderer;
     const [left, top, width, height] = box;
     const x = Math.max(0, Math.floor(left * scaleX));
@@ -143,9 +152,67 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure 
       });
       if (plate.layer.width !== w) plate.layer.width = w;
       if (plate.layer.height !== h) plate.layer.height = h;
-      force = true;
+      plate.revision = -1;
     }
-    return force ? { box, crop: [x, y, w, h], context: plate.context } : null;
+    if (plate.revision === plateRevision) return null;
+    plate.revision = plateRevision;
+    return { box, crop: [x, y, w, h], context: plate.context };
+  }
+
+  function reportOpalFailure(error) {
+    opalFailed = true;
+    onOpalFailure(error);
+  }
+
+  function prepareOpal() {
+    if (renderer.opal || opalFailed) return;
+    if (opalSource) {
+      try {
+        renderer.prepareOpal(opalSource);
+      } catch (error) {
+        reportOpalFailure(error);
+      }
+    } else if (!opalRequest) {
+      opalRequest = fetch(new URL("../opalGL/opal.glsl", import.meta.url))
+        .then((response) => {
+          if (!response.ok) throw new Error(`OpalGL shader request returned ${response.status}`);
+          return response.text();
+        })
+        .then((source) => {
+          if (!source.trim()) throw new Error("OpalGL shader source is empty");
+          opalSource = source;
+          invalidate();
+        })
+        .catch(reportOpalFailure)
+        .finally(() => { opalRequest = null; });
+    }
+  }
+
+  function updateNight(now, material) {
+    const previous = night;
+    if (material !== "opal") {
+      night = null;
+      transition = undefined;
+      return false;
+    }
+    const target = Number(settings.opalMode === "night"
+      || settings.opalMode === "automatic" && darkAppearance.matches);
+    if (night === null || reducedMotion.matches) {
+      night = target;
+      transition = undefined;
+    } else {
+      if (transition) {
+        const { from, to, start } = transition;
+        const progress = Math.min(1, (now - start) / 1500);
+        night = from + (to - from) * (.5 - .5 * Math.cos(Math.PI * progress));
+        if (progress === 1) transition = undefined;
+      }
+      if ((transition?.to ?? night) !== target) {
+        transition = { from: night, to: target, start: now };
+      }
+      if (transition) schedule();
+    }
+    return previous !== night;
   }
 
   function render(now) {
@@ -153,23 +220,26 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure 
     if (!renderer || !settings || document.hidden) return;
     try {
       renderScene(now);
-      root.classList.add("glass-ready");
+      root.classList.add("backdrop-ready");
     } catch (error) {
       fail(error);
     }
   }
 
   function renderScene(now) {
+    if (settings.material === "opal") prepareOpal();
+    const material = settings.material === "opal" && !renderer.opal ? "standard" : settings.material;
+    const opalChanged = updateNight(now, material);
     const motion = settings.effectsMotion && !reducedMotion.matches;
     const useLines = settings.wallpaperKind === "lines" || (settings.wallpaperKind === "video" && !settings.videoSrc);
     const movingLines = useLines && settings.wallpaperEnabled && !reducedMotion.matches;
     const animateBackdrop = movingLines || (motion && (settings.aurora > 0 || settings.particles > 0));
-    const animateCaustics = motion && settings.caustics > 0;
+    const animateCaustics = material === "liquid" && motion && settings.caustics > 0;
     const animate = animateBackdrop || animateCaustics;
     const tick = animate && now - lastTick >= FRAME_INTERVAL - 1;
     const nextVideoFrame = videoDirty && now - lastVideoUpload >= FRAME_INTERVAL - 1;
     if (animate || videoDirty && !nextVideoFrame) schedule();
-    if (!needsPaint && !tick && !nextVideoFrame) return;
+    if (!needsPaint && !tick && !nextVideoFrame && !opalChanged) return;
     needsPaint = false;
     const stageRect = stage.getBoundingClientRect();
     const { width, height, left, top } = stageRect;
@@ -206,40 +276,45 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure 
       stats.backdropFrames++;
     }
 
-    if (layoutDirty || resized) {
-      cards = Array.from(grid.querySelectorAll(".asset-card"), (card) => bounds(card, scrollX, scrollY));
-      layoutDirty = false;
-    }
+    if (resized) layoutDirty = true;
     const boxes = [];
+    const overlays = [];
     let cardCount = 0;
-    // Geometry is cached in document space. Cull after converting to viewport
-    // space, including half-visible rows, irrespective of scroll speed or IO.
-    for (const [x, y, w, h, radius] of cards) {
-      const box = [x - scrollX - left, y - scrollY - top, w, h, radius];
-      if (visible(box, width, height)) {
-        boxes.push(box);
-        cardCount++;
+    let shownOverlays = 0;
+    if (material !== "standard") {
+      if (layoutDirty) {
+        cards = Array.from(grid.querySelectorAll(".asset-card"), (card) => bounds(card, scrollX, scrollY));
+        layoutDirty = false;
+      }
+      // Geometry is cached in document space. Cull after converting to viewport
+      // space, including half-visible rows, irrespective of scroll speed or IO.
+      for (const [x, y, w, h, radius] of cards) {
+        const box = [x - scrollX - left, y - scrollY - top, w, h, radius];
+        if (visible(box, width, height)) {
+          boxes.push(box);
+          cardCount++;
+        }
+      }
+      for (const element of regular) {
+        const box = bounds(element, -left, -top);
+        if (visible(box, width, height)) boxes.push(box);
+      }
+      if (platesDirty || compose || opalChanged || animateCaustics && tick) plateRevision++;
+      for (const element of floating) {
+        if (element.classList.contains("appearance-popover") && !menu.open) continue;
+        const box = bounds(element, -left, -top);
+        if (!visible(box, width, height) || getComputedStyle(element).visibility !== "visible") continue;
+        shownOverlays++;
+        const plate = overlay(element, box);
+        if (plate) overlays.push(plate);
       }
     }
-    for (const element of regular) {
-      const box = bounds(element, -left, -top);
-      if (visible(box, width, height)) boxes.push(box);
-    }
-    const overlays = [];
-    let shownOverlays = 0;
-    for (const element of floating) {
-      if (element.classList.contains("appearance-popover") && !menu.open) continue;
-      const box = bounds(element, -left, -top);
-      const show = visible(box, width, height) && getComputedStyle(element).visibility === "visible";
-      if (!show) continue;
-      shownOverlays++;
-      const plate = overlay(element, box, compose || animateCaustics && tick);
-      if (plate) overlays.push(plate);
-    }
-    renderer.paint(settings, boxes, overlays, motion ? time : 0);
+    renderer.paint(settings, boxes, overlays, motion ? time : 0, night ?? 0);
+    root.classList.toggle("glass-ready", material !== "standard");
+    root.classList.toggle("opal-day", material === "opal" && night < .5);
     Object.assign(stats, { frames: stats.frames + 1, cards: cardCount, overlays: shownOverlays });
     mediaSource = source;
-    mediaDirty = backdropDirty = false;
+    mediaDirty = backdropDirty = platesDirty = false;
     lastParallax = parallax;
   }
 
@@ -247,7 +322,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure 
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     renderer = null;
-    root.classList.remove("glass-ready");
+    root.classList.remove("backdrop-ready", "glass-ready", "opal-day");
     onFailure(error);
   }
 
@@ -255,6 +330,8 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure 
     try {
       if (!opticalCanvas || !output) throw new Error("Offscreen WebGL compositing is unavailable");
       renderer = new LiquidGlass(opticalCanvas, output);
+      opalFailed = false;
+      onOpalFailure(null);
       for (const plate of plates.values()) plate.signature = "";
       mediaChanged();
     } catch (error) {
@@ -280,6 +357,9 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure 
   window.addEventListener("resize", layoutChanged);
   window.visualViewport?.addEventListener("resize", layoutChanged);
   reducedMotion.addEventListener("change", mediaChanged);
+  darkAppearance.addEventListener("change", () => {
+    if (settings?.material === "opal" && settings.opalMode === "automatic") invalidate();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden && mediaFrame) {
       video.cancelVideoFrameCallback(mediaFrame);
@@ -306,9 +386,15 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure 
     update(next) {
       const redrawMedia = !settings || next.wallpaperKind !== settings.wallpaperKind
         || next.videoSrc !== settings.videoSrc || next.wallpaperEnabled !== settings.wallpaperEnabled;
+      const redrawBackdrop = !settings || BACKDROP_EFFECTS.some((key) => next[key] !== settings[key]);
+      if (next.material === "opal" && settings?.material !== "opal" && opalFailed) {
+        opalFailed = false;
+        onOpalFailure(null);
+      }
       settings = { ...next };
       if (redrawMedia) mediaChanged();
-      backdropDirty = true;
+      if (redrawBackdrop) backdropDirty = true;
+      platesDirty = true;
       invalidate();
     },
     get stats() { return { ...stats, size: [canvas.width, canvas.height] }; },

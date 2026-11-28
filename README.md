@@ -1,6 +1,6 @@
 # <img src="static/icons/fabgui-192.png" width="42" height="42" alt=""> FabGUI
 
-Browse and download your owned Epic Games / Fab library on Linux. FabGUI pairs [FabCLI](https://github.com/zirklerite/FabCLI) with a searchable card grid, tunable optical glass, and an installable desktop window that launches from KDE Plasma.
+Browse and download your owned Epic Games / Fab library on Linux. FabGUI pairs [FabCLI](https://github.com/zirklerite/FabCLI) with a searchable card grid, refractive glass and opal materials, and an installable desktop window that launches from KDE Plasma.
 
 ## 10-second liquid-glass showcase
 
@@ -40,7 +40,7 @@ LIBGL_ALWAYS_SOFTWARE=1 QTWEBENGINE_CHROMIUM_FLAGS=--ignore-gpu-blocklist qml6 d
 - **Owned library** — browse thumbnails, categories, distribution formats, and listed engine versions. Search your library, filter by engine, format, category, or platform, and sort by **Latest engine** or **A–Z**. FabGUI remembers your view.
 - **Complete Projects, Code Plugins, and Asset Packs** — download listings from your owned library. Pick an engine version and compatible target platform in the download dialog. The progress pane stays docked during downloads and for **10 seconds** after the last job finishes, so you can see **Done! · 100%**.
 - **Standalone desktop app** — install from Brave, Chrome, or another Chromium-compatible browser and launch it from your app menu with the translucent graphite FAB icon.
-- **Tunable optical glass** — refracts wallpaper, video, and procedural backgrounds across the interface. Adjust the optics and effects, then save your own presets. Refractive notifications dismiss after **8 seconds**.
+- **Tunable optical materials** — choose solid surfaces, LiquidGL glass, or OpalGL. Both optical materials refract wallpaper, video, and procedural backgrounds across the interface. Save your own appearance presets. Notifications dismiss after **8 seconds**.
 - **Copy listing UID** — right-click a card to copy its Fab listing UID.
 - **Authentication** — sign in or out and view Epic/Fab session and account status (auth panel at the bottom of the page).
 
@@ -137,12 +137,37 @@ To uninstall, use the browser's app menu to remove the desktop app. Run `systemc
 
 Click **Appearance** in the header. The panel opens to **Background**; use the tabs to switch sections. Choices are saved in this browser.
 
-- **Glass** — tint, frost, refractive index and strength, thickness, bevel width and curvature, chromatic dispersion, specular highlights, caustic shimmer, and ambient color bleed. Frost defaults to 6 px for new or reset appearances; set it to 0 for clear glass. An index of `1.00` gives no bending.
+- **Material** — choose **Standard** for solid surfaces, **LiquidGL** for glass, or **OpalGL** for polished translucent opal. LiquidGL retains its tint, frost, refraction, bevel, dispersion, specular, caustic, and ambient-bleed controls. Frost defaults to 6 px; set it to 0 for clear glass. An index of `1.00` gives no bending in LiquidGL.
 - **Background** — choose **Lines**, **Video**, **Gold-Gate Dark**, **Gold-Gate Light**, or **40th Anniversary**. Select **Video** to upload a clip and manage playback, looping, and speed in the same place. The local server stores one video clip at a time. Wallpapers preview as you select them. Effects include dimming, bloom, procedural aurora, particles, film grain, and vignette.
 - **Motion** — control line and effects animation and scroll parallax. Decorative animation respects the browser's reduced-motion preference.
-- **Presets** — select **Clear Glass**, **Soft Frost**, or **Aurora Glow** without changing your wallpaper or video. **Save custom preset** saves the current appearance under a name. **Reset to defaults** keeps your custom presets and uploaded video. **Restore saved appearance** applies the last custom preset you saved.
+- **Presets** — select **Clear Glass**, **Soft Frost**, or **Aurora Glow** to switch to LiquidGL without changing your wallpaper or video. **Save custom preset** saves the current appearance, including its material, under a name. **Reset to defaults** keeps your custom presets and uploaded video. **Restore saved appearance** applies the last custom preset you saved.
 
-The WebGL 2 renderer adapts the optics from [NaughtyDuk's liquidGL](https://github.com/naughtyduk/liquidGL) (MIT) and uses Snell's law to sample the viewport backdrop in CSS-pixel units. All glass panels use the same shader. If WebGL 2 is unavailable, Appearance shows a graphics availability message. FabGUI does not request a WebGPU adapter. A synchronous XHR warning from AdGuard's `content-script-start.js` belongs to the extension.
+The WebGL 2 renderer adapts the optics from [NaughtyDuk's liquidGL](https://github.com/naughtyduk/liquidGL) (MIT) and uses Snell's law to sample the viewport backdrop in CSS-pixel units. If WebGL 2 or offscreen compositing is unavailable, Appearance reports the missing graphics support and shows solid surfaces. FabGUI does not request a WebGPU adapter. A synchronous XHR warning from AdGuard's `content-script-start.js` belongs to the extension.
+
+### OpalGL
+
+Choose **Appearance → Material → OpalGL**. **Day** uses Milky Opal, a bright pearlescent substrate with dark text. **Night** uses Black Opal, a charcoal substrate with electric blue, violet, cyan, emerald, and occasional amber mineral pockets and light text. **Automatic** follows the system color scheme reported by your browser. Variant changes interpolate the same shader’s parameters over 1.5 seconds, or switch immediately with reduced motion enabled.
+
+Refraction strength, substrate density, internal scattering, spectral intensity, mineral scale, and internal depth update live. **Reset material defaults** resets these controls and returns the variant to Automatic; it keeps the current wallpaper and your LiquidGL settings. The built-in wallpapers and video stay visible through the material. For a clear comparison, choose a wallpaper with distinct edges and move **Refraction strength** between zero and its default.
+
+OpalGL uses the existing viewport backdrop in one material pass. Up to three samples provide refraction and scattering through the mineral body. Small, irregular facets cluster at three apparent depths; selected facets have luminous cores softened by a faint mineral haze. A narrow specular highlight follows the rounded edge. The pattern is anchored in logical pixels and has no independent animation. The renderer stops repainting after the backdrop and material settle.
+
+#### Native Qt Quick preview
+
+The packaged FabGUI app uses Chromium. To try the same [OpalGL shader core](static/opalGL/opal.glsl) natively, run the preview from the checkout with Qt 6.5+ and Qt Quick Controls:
+
+```bash
+qml6 qt/opalGL/Preview.qml
+```
+
+Drag the reference slider to move a bright line behind the pane. [`OpalMaterial.qml`](qt/opalGL/OpalMaterial.qml) takes a shared, opaque texture provider (such as `ShaderEffectSource`) and the pane’s `backdropOrigin` in its logical pixel coordinates. Supply the texture once per scene and share it across panes. The browser samples FabGUI’s own backdrop; the native component samples the texture supplied by the host. Reading windows or wallpaper behind the application would require a compositor-provided texture; this preview does not integrate with KWin.
+
+After editing `opal.glsl` or the Qt fragment stage, regenerate the bundled shader with Qt Shader Tools (`qsb`, installed under `/usr/lib/qt6/bin/` on CachyOS):
+
+```bash
+qsb --qsbversion 64 --glsl '300 es,150' --hlsl 50 --msl 12 \
+  -o qt/opalGL/opal.frag.qsb qt/opalGL/opal.frag
+```
 
 ## Layout
 
@@ -152,6 +177,8 @@ The WebGL 2 renderer adapts the optics from [NaughtyDuk's liquidGL](https://gith
 - `static/style.css` — shared styling.
 - `static/appearance.css` and `static/appearance.js` — appearance settings, media controls, and surface styling.
 - `static/liquidGL/` — optical shader and viewport compositor.
+- `static/opalGL/opal.glsl` — shared OpalGL material shader for the browser and Qt Quick.
+- `qt/opalGL/` — reusable Qt Quick OpalGL component, compiled shader, and native preview.
 - `static/engine-sort.js` — engine-cap filter/sort overrides.
 - `static/LIQUIDGL-NOTICE.txt` — liquidGL attribution and license notice.
 - `static/manifest.json`, `static/install-app.js`, `static/service-worker.js`, and `static/icons/` — desktop PWA integration.

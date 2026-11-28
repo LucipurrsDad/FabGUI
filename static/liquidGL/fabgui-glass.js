@@ -211,6 +211,34 @@ const GLASS_UNIFORMS = {
   Specular: "specular", Caustic: "caustics", Bleed: "colorBleed",
 };
 
+function opalFragment(source) {
+  return `#version 300 es
+precision highp float;
+in vec2 screen;
+in vec2 point;
+flat in vec2 halfBox;
+flat in float radius;
+uniform vec2 uSize;
+uniform sampler2D uBackdrop;
+uniform vec4 uTintAndNight;
+uniform vec4 uOptics;
+uniform vec4 uMineral;
+uniform vec4 uSurface;
+out vec4 color;
+
+vec3 sampleOpalBackdrop(vec2 uv) {
+  return texture(uBackdrop, vec2(uv.x, 1. - uv.y)).rgb;
+}
+
+${source}
+
+void main() {
+  color = shadeOpal(point + halfBox, halfBox, radius, screen, uSize,
+    OpalMaterial(uTintAndNight, uOptics, uMineral, uSurface));
+  if (color.a <= 0.) discard;
+}`;
+}
+
 export class LiquidGlass {
   constructor(canvas, output) {
     this.canvas = canvas;
@@ -235,6 +263,10 @@ export class LiquidGlass {
     gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16);
     gl.vertexAttribDivisor(0, 1);
     gl.vertexAttribDivisor(1, 1);
+  }
+
+  prepareOpal(source) {
+    this.opal = program(this.gl, opalFragment(source), "Size Backdrop TintAndNight Optics Mineral Surface");
   }
 
   resize(width, height, dpr) {
@@ -309,18 +341,28 @@ export class LiquidGlass {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  paint(settings, boxes, overlays, time) {
+  paint(settings, boxes, overlays, time, night = 0) {
     const { gl, canvas, output, width, height } = this;
     const w = output.canvas.width;
     const h = output.canvas.height;
     gl.bindTexture(gl.TEXTURE_2D, this.backdropTexture);
-    const u = this.use(this.glass);
-    for (const [uniform, key] of Object.entries(GLASS_UNIFORMS)) gl.uniform1f(u[uniform], settings[key]);
-    // Legacy bevelWidth was a fraction. Its reference is now a fixed 80px
-    // rather than each lens height, so saved values retain their ordering.
-    gl.uniform1f(u.Bevel, settings.bevelWidth * 80);
-    gl.uniform1f(u.Tint, settings.tint / 100);
-    gl.uniform1f(u.Time, time);
+    const effect = settings.material === "opal" ? this.opal
+      : settings.material === "standard" ? null : this.glass;
+    if (effect === this.glass) {
+      const u = this.use(effect);
+      for (const [uniform, key] of Object.entries(GLASS_UNIFORMS)) gl.uniform1f(u[uniform], settings[key]);
+      // Legacy bevelWidth was a fraction. Its reference is now a fixed 80px
+      // rather than each lens height, so saved values retain their ordering.
+      gl.uniform1f(u.Bevel, settings.bevelWidth * 80);
+      gl.uniform1f(u.Tint, settings.tint / 100);
+      gl.uniform1f(u.Time, time);
+    } else if (effect) {
+      const u = this.use(effect);
+      gl.uniform4f(u.TintAndNight, 1, 1, 1, night);
+      gl.uniform4f(u.Optics, settings.opalDensity, 1.45, settings.opalRefraction, settings.opalScattering);
+      gl.uniform4f(u.Mineral, settings.opalDepth, settings.opalSpectrum, settings.opalScale, .78);
+      gl.uniform4f(u.Surface, .80, .80, 18, .88);
+    }
     for (const { box, context, crop } of overlays) {
       const [x, y, cropWidth, cropHeight] = crop;
       // Shift the viewport into a tightly sized output. Transfer ownership
@@ -337,11 +379,13 @@ export class LiquidGlass {
     gl.viewport(0, 0, w, h);
     this.use(this.copy);
     this.draw([[0, 0, width, height, 0]]);
-    gl.useProgram(this.glass.handle);
-    gl.enable(gl.BLEND);
-    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
-    this.draw(boxes);
-    gl.disable(gl.BLEND);
+    if (effect) {
+      gl.useProgram(effect.handle);
+      gl.enable(gl.BLEND);
+      gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      this.draw(boxes);
+      gl.disable(gl.BLEND);
+    }
     output.transferFromImageBitmap(canvas.transferToImageBitmap());
   }
 }

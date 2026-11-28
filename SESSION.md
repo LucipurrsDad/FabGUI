@@ -2,11 +2,23 @@
 
 ## Current build stage
 
-The polish release is installed locally at <http://127.0.0.1:8000> and is
-on `origin/main`. Fedora/DNF support is a local follow-up.
+OpalGL is implemented and verified in the checkout. The installed PWA and
+public `main` do not contain the OpalGL changes yet.
 
 ## What was done
 
+- Added live Standard, LiquidGL, and OpalGL selection with saved material
+  settings. OpalGL's Milky and Black profiles use one shader and 1.5-second
+  parameter transitions. Both optical materials share FabGUI's viewport
+  backdrop and support its existing wallpapers and video.
+- Added a reusable Qt Quick OpalGL component, QSB pack, and native preview.
+  The browser and Qt wrap the same GLSL source. Updated the README with usage,
+  shader build instructions, and the native backdrop texture contract.
+- Replaced broad OpalGL color ribbons with small, irregular facets at three
+  apparent depths. Soft mineral haze surrounds the blue, violet, cyan, green
+  and rare amber pockets, with brighter cores in selected facets. Sharpened
+  the narrow specular rim and lowered absorption in both variants. The preview
+  retains its movable backdrop reference.
 - Compared the checked-in LiquidGL integration with the local reference demos.
   Replaced the capped, DOM-snapshot lens lifecycle with one viewport WebGL 2
   renderer. Glass uses Snell's law, CSS-pixel bevels, and a reused backdrop
@@ -41,6 +53,21 @@ on `origin/main`. Fedora/DNF support is a local follow-up.
 
 ## Verification
 
+- OpalGL: Chromium exercised mode switching, system appearance, transitions
+  and idle, reduced motion, tuning/reset, shader-load recovery, persistence,
+  legacy LiquidGL settings, and scrolling and resizing at fractional DPRs.
+  Material-only changes reused the existing backdrop.
+- OpalGL: Qt 6.12.1 QML lint and SPIR-V validation passed. Captures on Qt Quick
+  Vulkan and OpenGL showed both variants and confirmed the change in background
+  distortion at zero versus default refraction. The software backend displayed
+  the solid fallback.
+- For the faceted shader, checked both Qt captures, confirmed visible
+  refraction with on/off pixel comparisons, and confirmed that adjusting the
+  native slider moves the backdrop reference. The updated WebGL shader passed
+  the Chromium appearance and fallback checks again.
+- OpalGL: WebGL GPU timer queries on the RX 9070 XT measured median material
+  draw times of 0.284 ms for faceted OpalGL and 0.049 ms for LiquidGL at 1920×1080
+  (40 samples per material; isolated draw, excluding backdrop and presentation).
 - Chromium: 604-card library, repeated bidirectional scroll with 55 cards in
   view, live smooth scrolling in both directions, resize/DPR changes, matching
   bevel pixel samples on narrow and wide panes, no idle repaint with a static
@@ -80,5 +107,7 @@ on `origin/main`. Fedora/DNF support is a local follow-up.
 
 ## Next steps
 
+- Review the experimental material on other GPUs and against real compositor
+  textures before considering a Plasma integration.
 - Review the Fedora follow-up before publishing. Fedora desktop service
   activation and interactive Epic sign-in were not exercised in the container.

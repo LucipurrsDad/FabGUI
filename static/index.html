@@ -60,10 +60,11 @@
         <section class="appearance-popover" aria-label="Appearance settings">
           <div class="appearance-heading">
             <h2>Appearance</h2>
-            <p id="glassUnavailable" class="appearance-hint" role="status">Optical rendering requires WebGL 2. Check the browser’s graphics settings.</p>
+            <p id="glassUnavailable" class="appearance-hint" role="status">Optical rendering requires WebGL 2 and offscreen canvas compositing. Check the browser’s graphics settings.</p>
+            <p id="opalUnavailable" class="appearance-hint" role="status" hidden>OpalGL could not load its refraction shader. Standard surfaces are shown.</p>
             <div class="appearance-tabs" role="tablist" aria-label="Appearance sections">
               <button id="backgroundTab" type="button" role="tab" aria-selected="true" aria-controls="backgroundSection">Background</button>
-              <button id="glassTab" type="button" role="tab" aria-selected="false" aria-controls="glassSection" tabindex="-1">Glass</button>
+              <button id="glassTab" type="button" role="tab" aria-selected="false" aria-controls="glassSection" tabindex="-1">Material</button>
               <button id="motionTab" type="button" role="tab" aria-selected="false" aria-controls="motionSection" tabindex="-1">Motion</button>
               <button id="presetsTab" type="button" role="tab" aria-selected="false" aria-controls="presetsSection" tabindex="-1">Presets</button>
             </div>
@@ -101,8 +102,26 @@
               <div id="backgroundEffects"></div>
             </div>
             <div id="glassSection" role="tabpanel" aria-labelledby="glassTab" hidden>
-              <h3>Glass Optics</h3>
-              <div id="glassOptics"></div>
+              <label class="appearance-range-label" for="appearanceMaterial">Surface material</label>
+              <select id="appearanceMaterial" class="input">
+                <option value="standard">Standard</option>
+                <option value="liquid" selected>LiquidGL</option>
+                <option value="opal">OpalGL</option>
+              </select>
+              <p id="standardSettings" class="appearance-hint" hidden>Solid surfaces with no refraction.</p>
+              <div id="liquidSettings"><div id="glassOptics"></div></div>
+              <div id="opalSettings" hidden>
+                <label class="appearance-range-label" for="opalMode">Opal variant</label>
+                <select id="opalMode" class="input">
+                  <option value="automatic">Automatic (system)</option>
+                  <option value="day">Day — Milky Opal</option>
+                  <option value="night">Night — Black Opal</option>
+                </select>
+                <div id="opalOptics"></div>
+                <div class="appearance-actions">
+                  <button id="resetOpal" class="btn small" type="button">Reset material defaults</button>
+                </div>
+              </div>
             </div>
             <div id="motionSection" role="tabpanel" aria-labelledby="motionTab" hidden>
               <h3>Motion</h3>
