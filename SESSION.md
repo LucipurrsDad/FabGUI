@@ -2,11 +2,16 @@
 
 ## Current build stage
 
-OpalGL is on `origin/main`. The Regular/Opal picker in Appearance → Glass is
-implemented and verified in the checkout.
+OpalGL and the Regular/Opal picker are on `origin/main`. MineralGL's eight
+profiles are implemented in the checkout and deployed to the live FabGUI
+frontend at <http://127.0.0.1:8000>.
 
 ## What was done
 
+- Added MineralGL as a third glass type with eight optical profiles, persistent
+  selection and preset support, and automatic text contrast for pale minerals.
+  The standalone `~/projects/mineralGL` project supplies the shader and profile
+  IDs; `~/projects/opalGL` hosts an independent OpalGL component and demo.
 - Put the Regular (LiquidGL) and Opal (OpalGL) choices in the Glass tab. The
   separate Enable glass checkbox preserves the chosen type when switching to
   solid surfaces. OpalGL's Milky and Black profiles use one shader and 1.5-second
@@ -54,6 +59,14 @@ implemented and verified in the checkout.
 
 ## Verification
 
+- Verified all eight minerals in Chromium and native Qt Quick. Chromium
+  switched profiles in one shader program, restored them across reloads and
+  presets, and left the Regular and Opal choices working. Measured
+  0.078–0.102 ms for isolated 1080p mineral draws on an RX 9070 XT.
+- Deployed the six updated frontend files to `~/.local/share/fabgui/static`
+  and confirmed the live responses match the checkout. Verified the picker
+  against the running service in Chromium. The server process, settings file,
+  and background video were preserved.
 - Chromium: checked the Regular/Opal picker, settings on both sides, disable
   and re-enable across reloads, presets, and migration from the old selector.
 - OpalGL: Chromium exercised mode switching, system appearance, transitions

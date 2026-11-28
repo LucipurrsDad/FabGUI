@@ -1,4 +1,5 @@
 import { createGlassScene } from "./liquidGL/glass-scene.js";
+import { minerals, mineralByKey, amberInclusionDefaults } from "./mineralGL/profiles.js";
 
 const STORAGE_KEY = "fabgui.appearance.v4";
 const WALLPAPERS = {
@@ -30,6 +31,12 @@ const ranges = {
     ["opalScale", "opalScale", "Mineral scale", 16, 160, 1, 62, pixels],
     ["opalDepth", "opalDepth", "Internal depth", .15, 2, .01, 1, percent],
   ],
+  amberOptics: [
+    ["amberInclusionDensity", "amberInclusionDensity", "Inclusion density", 0, 2, .01, amberInclusionDefaults.density,
+      (value) => value === 0 ? "Off" : percent(value)],
+    ["amberInclusionSize", "amberInclusionSize", "Inclusion size", .5, 1.55, .01, amberInclusionDefaults.size, percent],
+    ["amberInclusionDepth", "amberInclusionDepth", "Inclusion depth", 0, 1, .01, amberInclusionDefaults.depth, percent],
+  ],
   backgroundEffects: [
     ["dim", "wallpaperDim", "Background dimming", 0, 70, 1, 24, (value) => `${value}%`],
     ["bloom", "wallpaperBloom", "Background bloom", 0, 1, .01, 0, percent],
@@ -47,7 +54,7 @@ const ranges = {
 };
 const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop", "glassEnabled"];
 const defaults = {
-  wallpaperKind: "lines", videoSrc: "", material: "liquid", opalMode: "automatic",
+  wallpaperKind: "lines", videoSrc: "", material: "liquid", opalMode: "automatic", mineralProfile: "jade",
   ...Object.fromEntries(checks.map((key) => [key, true])),
   ...Object.fromEntries(Object.values(ranges).flat().map(([key, , , , , , initial]) => [key, initial])),
 };
@@ -72,8 +79,9 @@ function normalize(stored = {}) {
   if (["lines", "video", ...Object.keys(WALLPAPERS)].includes(stored.wallpaperKind)) settings.wallpaperKind = stored.wallpaperKind;
   if (typeof stored.videoSrc === "string") settings.videoSrc = stored.videoSrc;
   if (stored.material === "standard") settings.glassEnabled = false;
-  if (["liquid", "opal"].includes(stored.material)) settings.material = stored.material;
+  if (["liquid", "opal", "mineral"].includes(stored.material)) settings.material = stored.material;
   if (["automatic", "day", "night"].includes(stored.opalMode)) settings.opalMode = stored.opalMode;
+  if (mineralByKey.has(stored.mineralProfile)) settings.mineralProfile = stored.mineralProfile;
   return settings;
 }
 
@@ -111,9 +119,9 @@ const scene = createGlassScene({
   canvas: byId("glassViewport"), image, video,
   grid: byId("resultsGrid"), paths: document.querySelectorAll("#lineArtwork path"),
   onFailure(error) { console.error("FabGUI optical rendering:", error); },
-  onOpalFailure(error) {
-    byId("opalUnavailable").hidden = !error;
-    if (error) console.error("FabGUI OpalGL:", error);
+  onShaderFailure(material, error) {
+    byId(`${material}Unavailable`).hidden = !error;
+    if (error) console.error(`FabGUI ${material} shader:`, error);
   },
 });
 Object.defineProperty(window, "__fabguiGlass", { get: () => scene.stats });
@@ -185,8 +193,11 @@ function renderSettings() {
   byId("glassType").disabled = !settings.glassEnabled;
   glassTypeInputs.forEach((input) => { input.checked = input.value === settings.material; });
   byId("opalMode").value = settings.opalMode;
+  byId("mineralProfile").value = settings.mineralProfile;
   byId("liquidSettings").hidden = material !== "liquid";
   byId("opalSettings").hidden = material !== "opal";
+  byId("mineralSettings").hidden = material !== "mineral";
+  byId("amberOptics").hidden = settings.mineralProfile !== "amber";
   for (const [key, id, , , , , , format] of Object.values(ranges).flat()) {
     byId(id).value = settings[key];
     byId(`${id}Value`).value = format(settings[key]);
@@ -286,8 +297,10 @@ async function updateSavedVideo(file) {
 
 addRanges();
 renderPresets();
+byId("mineralProfile").replaceChildren(...minerals.map(({ key, name, variant }) => new Option(`${name} — ${variant}`, key)));
 glassTypeInputs.forEach((input) => input.addEventListener("change", () => edit("material", input.value)));
 byId("opalMode").addEventListener("change", ({ target }) => edit("opalMode", target.value));
+byId("mineralProfile").addEventListener("change", ({ target }) => edit("mineralProfile", target.value));
 byId("resetOpal").addEventListener("click", () => {
   for (const [key] of ranges.opalOptics) appearance.current[key] = defaults[key];
   edit("opalMode", defaults.opalMode);

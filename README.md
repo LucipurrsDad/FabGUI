@@ -39,7 +39,7 @@ LIBGL_ALWAYS_SOFTWARE=1 QTWEBENGINE_CHROMIUM_FLAGS=--ignore-gpu-blocklist qml6 d
 - **Owned library** — browse thumbnails, categories, distribution formats, and listed engine versions. Search your library, filter by engine, format, category, or platform, and sort by **Latest engine** or **A–Z**. FabGUI remembers your view.
 - **Complete Projects, Code Plugins, and Asset Packs** — download listings from your owned library. Pick an engine version and compatible target platform in the download dialog. The progress pane stays docked during downloads and for **10 seconds** after the last job finishes, so you can see **Done! · 100%**.
 - **Standalone desktop app** — install from Brave, Chrome, or another Chromium-compatible browser and launch it from your app menu with the translucent graphite FAB icon.
-- **Tunable optical materials** — choose solid surfaces, LiquidGL glass, or OpalGL. Both optical materials refract wallpaper, video, and procedural backgrounds across the interface. Save your own appearance presets. Notifications dismiss after **8 seconds**.
+- **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of eight MineralGL materials. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
 - **Copy listing UID** — right-click a card to copy its Fab listing UID.
 - **Authentication** — sign in or out and view Epic/Fab session and account status (auth panel at the bottom of the page).
 
@@ -136,7 +136,7 @@ To uninstall, use the browser's app menu to remove the desktop app. Run `systemc
 
 Click **Appearance** in the header. The panel opens to **Background**; use the tabs to switch sections. Choices are saved in this browser.
 
-- **Glass** — choose **Regular** (LiquidGL) or **Opal** (OpalGL). Uncheck **Enable glass** for solid surfaces; enabling it again restores your chosen glass type. Regular glass has tint, frost, refraction, bevel, dispersion, specular, caustic, and ambient-bleed controls. Frost defaults to 6 px; set it to 0 for clear glass. An index of `1.00` gives no bending.
+- **Glass** — choose **Regular** (LiquidGL), **Opal** (OpalGL), or **Mineral** (MineralGL). Uncheck **Enable glass** for solid surfaces; enabling it again restores your chosen glass type. Regular glass has tint, frost, refraction, bevel, dispersion, specular, caustic, and ambient-bleed controls. Frost defaults to 6 px; set it to 0 for clear glass. An index of `1.00` gives no bending.
 - **Background** — choose **Lines**, **Video**, **Gold-Gate Dark**, **Gold-Gate Light**, or **40th Anniversary**. Select **Video** to upload a clip and manage playback, looping, and speed in the same place. The local server stores one video clip at a time. Wallpapers preview as you select them. Effects include dimming, bloom, procedural aurora, particles, film grain, and vignette.
 - **Motion** — control line and effects animation and scroll parallax. Decorative animation respects the browser's reduced-motion preference.
 - **Presets** — select **Clear Glass**, **Soft Frost**, or **Aurora Glow** to switch to LiquidGL without changing your wallpaper or video. **Save custom preset** saves the current appearance, including its material, under a name. **Reset to defaults** keeps your custom presets and uploaded video. **Restore saved appearance** applies the last custom preset you saved.
@@ -168,6 +168,12 @@ qsb --qsbversion 64 --glsl '300 es,150' --hlsl 50 --msl 12 \
   -o qt/opalGL/opal.frag.qsb qt/opalGL/opal.frag
 ```
 
+### MineralGL
+
+Choose **Appearance → Glass → Mineral**, then pick **JadeGL**, **PatinaGL**, **SapphireGL**, **AmberGL**, **LabradoriteGL**, **ObsidianGL**, **FluoriteGL**, or **AgateGL**. Each has its own optics and material structure. Profiles reuse the same live backdrop and can be saved with an appearance preset.
+
+The standalone `mineralGL` project documents a small Qt Quick preview for each profile with moving reference lines. FabGUI vendors `shaders/mineral.glsl` and `web/profiles.js` from that project in `static/mineralGL/`.
+
 ## Layout
 
 - `server.py` — Python HTTP server and FabCLI wrapper.
@@ -176,6 +182,7 @@ qsb --qsbversion 64 --glsl '300 es,150' --hlsl 50 --msl 12 \
 - `static/style.css` — shared styling.
 - `static/appearance.css` and `static/appearance.js` — appearance settings, media controls, and surface styling.
 - `static/liquidGL/` — optical shader and viewport compositor.
+- `static/mineralGL/` — MineralGL shader and profile list.
 - `static/opalGL/opal.glsl` — shared OpalGL material shader for the browser and Qt Quick.
 - `qt/opalGL/` — reusable Qt Quick OpalGL component, compiled shader, and native preview.
 - `static/engine-sort.js` — engine-cap filter/sort overrides.

@@ -1,4 +1,5 @@
 import { LiquidGlass } from "./fabgui-glass.js";
+import { mineralByKey } from "../mineralGL/profiles.js";
 
 const LINE_COLORS = ["#6e9cc8", "#a484c6", "#68c4ae", "#ca9c76", "#aeaed0", "#76bae4", "#d490b0", "#84d09c"];
 const FRAME_INTERVAL = 1000 / 30;
@@ -59,7 +60,7 @@ function bounds(element, offsetX, offsetY) {
   return [left + offsetX, top + offsetY, width, height, Math.min(radius, width / 2, height / 2)];
 }
 
-export function createGlassScene({ canvas, image, video, grid, paths, onFailure, onOpalFailure }) {
+export function createGlassScene({ canvas, image, video, grid, paths, onFailure, onShaderFailure }) {
   const stage = canvas.parentElement;
   const root = document.documentElement;
   const opticalCanvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(1, 1) : null;
@@ -87,9 +88,10 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
   let needsPaint = true;
   let platesDirty = true;
   let plateRevision = 0;
-  let opalSource;
-  let opalRequest;
-  let opalFailed = false;
+  const shaders = {
+    opal: { url: new URL("../opalGL/opal.glsl", import.meta.url), prepare: "prepareOpal" },
+    mineral: { url: new URL("../mineralGL/mineral.glsl", import.meta.url), prepare: "prepareMineral" },
+  };
   let night = null;
   let transition;
   let dprQuery;
@@ -159,32 +161,32 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     return { box, crop: [x, y, w, h], context: plate.context };
   }
 
-  function reportOpalFailure(error) {
-    opalFailed = true;
-    onOpalFailure(error);
-  }
-
-  function prepareOpal() {
-    if (renderer.opal || opalFailed) return;
-    if (opalSource) {
+  function prepareShader(material, shader) {
+    if (renderer[material] || shader.failed) return;
+    const reportFailure = (error) => {
+      shader.failed = true;
+      onShaderFailure(material, error);
+    };
+    if (shader.source) {
       try {
-        renderer.prepareOpal(opalSource);
+        renderer[shader.prepare](shader.source);
+        platesDirty = true;
       } catch (error) {
-        reportOpalFailure(error);
+        reportFailure(error);
       }
-    } else if (!opalRequest) {
-      opalRequest = fetch(new URL("../opalGL/opal.glsl", import.meta.url))
+    } else if (!shader.request) {
+      shader.request = fetch(shader.url)
         .then((response) => {
-          if (!response.ok) throw new Error(`OpalGL shader request returned ${response.status}`);
+          if (!response.ok) throw new Error(`Shader request returned ${response.status}`);
           return response.text();
         })
         .then((source) => {
-          if (!source.trim()) throw new Error("OpalGL shader source is empty");
-          opalSource = source;
+          if (!source.trim()) throw new Error("Shader source is empty");
+          shader.source = source;
           invalidate();
         })
-        .catch(reportOpalFailure)
-        .finally(() => { opalRequest = null; });
+        .catch(reportFailure)
+        .finally(() => { shader.request = null; });
     }
   }
 
@@ -227,8 +229,9 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
   }
 
   function renderScene(now) {
-    if (settings.material === "opal") prepareOpal();
-    const material = settings.material === "opal" && !renderer.opal ? "standard" : settings.material;
+    const shader = shaders[settings.material];
+    if (shader) prepareShader(settings.material, shader);
+    const material = shader && !renderer[settings.material] ? "standard" : settings.material;
     const opalChanged = updateNight(now, material);
     const motion = settings.effectsMotion && !reducedMotion.matches;
     const useLines = settings.wallpaperKind === "lines" || (settings.wallpaperKind === "video" && !settings.videoSrc);
@@ -311,7 +314,9 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     }
     renderer.paint(settings, boxes, overlays, motion ? time : 0, night ?? 0);
     root.classList.toggle("glass-ready", material !== "standard");
-    root.classList.toggle("opal-day", material === "opal" && night < .5);
+    const light = material === "opal" && night < .5
+      || material === "mineral" && mineralByKey.get(settings.mineralProfile)?.light;
+    root.classList.toggle("light-optics", Boolean(light));
     Object.assign(stats, { frames: stats.frames + 1, cards: cardCount, overlays: shownOverlays });
     mediaSource = source;
     mediaDirty = backdropDirty = platesDirty = false;
@@ -322,7 +327,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     renderer = null;
-    root.classList.remove("backdrop-ready", "glass-ready", "opal-day");
+    root.classList.remove("backdrop-ready", "glass-ready", "light-optics");
     onFailure(error);
   }
 
@@ -330,8 +335,10 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     try {
       if (!opticalCanvas || !output) throw new Error("Offscreen WebGL compositing is unavailable");
       renderer = new LiquidGlass(opticalCanvas, output);
-      opalFailed = false;
-      onOpalFailure(null);
+      for (const [material, shader] of Object.entries(shaders)) {
+        shader.failed = false;
+        onShaderFailure(material, null);
+      }
       for (const plate of plates.values()) plate.signature = "";
       mediaChanged();
     } catch (error) {
@@ -387,9 +394,10 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
       const redrawMedia = !settings || next.wallpaperKind !== settings.wallpaperKind
         || next.videoSrc !== settings.videoSrc || next.wallpaperEnabled !== settings.wallpaperEnabled;
       const redrawBackdrop = !settings || BACKDROP_EFFECTS.some((key) => next[key] !== settings[key]);
-      if (next.material === "opal" && settings?.material !== "opal" && opalFailed) {
-        opalFailed = false;
-        onOpalFailure(null);
+      const shader = shaders[next.material];
+      if (shader?.failed && next.material !== settings?.material) {
+        shader.failed = false;
+        onShaderFailure(next.material, null);
       }
       settings = { ...next };
       if (redrawMedia) mediaChanged();

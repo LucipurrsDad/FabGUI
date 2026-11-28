@@ -1,4 +1,6 @@
 // Optical profile and dispersion adapted from liquidGL by NaughtyDuk (MIT).
+import { mineralByKey, amberInclusionDefaults } from "../mineralGL/profiles.js";
+
 const VERTEX = `#version 300 es
 precision highp float;
 layout(location=0) in vec4 aRect;
@@ -239,6 +241,31 @@ void main() {
 }`;
 }
 
+function mineralFragment(source) {
+  return `#version 300 es
+precision highp float;
+in vec2 screen;
+in vec2 point;
+flat in vec2 halfBox;
+flat in float radius;
+uniform vec2 uSize;
+uniform sampler2D uBackdrop;
+uniform int uProfile;
+uniform vec3 uAmberSettings;
+out vec4 color;
+
+vec3 sampleMineralBackdrop(vec2 uv) {
+  return texture(uBackdrop, vec2(uv.x, 1. - uv.y)).rgb;
+}
+
+${source}
+
+void main() {
+  color = shadeMineral(point + halfBox, halfBox, radius, screen, uSize, uProfile, 1., 0., uAmberSettings);
+  if (color.a <= 0.) discard;
+}`;
+}
+
 export class LiquidGlass {
   constructor(canvas, output) {
     this.canvas = canvas;
@@ -267,6 +294,10 @@ export class LiquidGlass {
 
   prepareOpal(source) {
     this.opal = program(this.gl, opalFragment(source), "Size Backdrop TintAndNight Optics Mineral Surface");
+  }
+
+  prepareMineral(source) {
+    this.mineral = program(this.gl, mineralFragment(source), "Size Backdrop Profile AmberSettings");
   }
 
   resize(width, height, dpr) {
@@ -347,6 +378,7 @@ export class LiquidGlass {
     const h = output.canvas.height;
     gl.bindTexture(gl.TEXTURE_2D, this.backdropTexture);
     const effect = settings.material === "opal" ? this.opal
+      : settings.material === "mineral" ? this.mineral
       : settings.material === "standard" ? null : this.glass;
     if (effect === this.glass) {
       const u = this.use(effect);
@@ -356,12 +388,21 @@ export class LiquidGlass {
       gl.uniform1f(u.Bevel, settings.bevelWidth * 80);
       gl.uniform1f(u.Tint, settings.tint / 100);
       gl.uniform1f(u.Time, time);
-    } else if (effect) {
+    } else if (effect && settings.material === "opal") {
       const u = this.use(effect);
       gl.uniform4f(u.TintAndNight, 1, 1, 1, night);
       gl.uniform4f(u.Optics, settings.opalDensity, 1.45, settings.opalRefraction, settings.opalScattering);
       gl.uniform4f(u.Mineral, settings.opalDepth, settings.opalSpectrum, settings.opalScale, .78);
       gl.uniform4f(u.Surface, .80, .80, 18, .88);
+    } else if (effect) {
+      const u = this.use(effect);
+      gl.uniform1i(u.Profile, mineralByKey.get(settings.mineralProfile)?.id ?? 0);
+      if (settings.mineralProfile === "amber") {
+        gl.uniform3f(u.AmberSettings,
+          settings.amberInclusionDensity ?? amberInclusionDefaults.density,
+          settings.amberInclusionSize ?? amberInclusionDefaults.size,
+          settings.amberInclusionDepth ?? amberInclusionDefaults.depth);
+      }
     }
     for (const { box, context, crop } of overlays) {
       const [x, y, cropWidth, cropHeight] = crop;

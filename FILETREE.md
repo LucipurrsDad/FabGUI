@@ -56,6 +56,9 @@ FabGUI/
     │   ├── LICENSE                     LiquidGL's MIT license
     │   ├── fabgui-glass.js              Shared WebGL 2 shaders and optical passes
     │   └── glass-scene.js               Viewport geometry, backdrop, video and invalidation
+    ├── mineralGL/
+    │   ├── mineral.glsl                 MineralGL shader shared with the standalone project
+    │   └── profiles.js                  Names and stable profile IDs for the Glass picker
     └── opalGL/
         └── opal.glsl                    Shared OpalGL refraction, scattering and spectral shader
 ```
