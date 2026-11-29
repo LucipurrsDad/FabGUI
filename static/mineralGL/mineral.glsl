@@ -140,18 +140,21 @@ AmberInclusion amberLayer(vec2 local, float pixelWidth, float viewAngle, vec3 se
   float kind = mineralHash(cell + vec2(31.,7.));
   float shape = mineralHash(cell + vec2(14.,53.));
   float scaleSeed = mineralHash(cell + vec2(67.,8.));
-  float size = mix(5.5, 12.5, scaleSeed) * (deep ? .78 : 1.);
-  if (kind >= .957) size = mix(17., 22., scaleSeed) * (deep ? .78 : 1.);
-  size *= settings.y;
+  float baseSize = kind >= .957 ? mix(17., 22., scaleSeed) : mix(5.5, 12.5, scaleSeed);
+  baseSize *= deep ? .78 : 1.;
+  float size = baseSize * settings.y;
   float plane = .12 + settings.z * (layer + .13 * (scaleSeed - .5));
   float softness = (.32 + .90 * plane + .53 * pixelWidth) / size;
-  float margin = (1.13 * size + 2. * softness * size) / pitch;
+  // Reserve room for the maximum size so the jittered centers stay put as
+  // inclusion size, anti-aliasing, or display scaling changes.
+  float margin = (1.13 * baseSize * 1.55 + 4.) / pitch;
   vec2 jitter = vec2(mineralHash(cell + vec2(8.,24.)), mineralHash(cell + vec2(16.,4.)));
   vec2 origin = mix(vec2(margin), vec2(1. - margin), jitter);
   vec2 delta = (fract(grid) - origin) * (pitch / size);
   // Each inclusion fits within its own cell at the supported size range.
   // Reject surrounding pixels before the expensive shape work.
-  if (dot(delta, delta) > pow(1.13 + 2. * softness, 2.)) return result;
+  float extent = 1.13 + 2. * softness;
+  if (dot(delta, delta) > extent * extent) return result;
   float angle = 6.2831853 * mineralHash(cell + vec2(39.,16.));
   float c = cos(angle);
   float s = sin(angle);
@@ -169,7 +172,7 @@ AmberInclusion amberLayer(vec2 local, float pixelWidth, float viewAngle, vec3 se
     float facing = dot(normal, normalize(rotation * vec2(-.54,-.84)));
     float glow = smoothstep(-.05, .9, facing);
     result.transmission -= visibility * edge * (1. - glow) * vec3(.31,.37,.39);
-    result.scatter = visibility * edge * glow * vec3(.52,.30,.11);
+    result.scatter = visibility * edge * glow * vec3(.59,.35,.14);
     // Refract the same backdrop sampled by the surrounding resin.
     float lens = 1. - smoothstep(.72, 1. + softness, r);
     result.bend = -delta * size * .30 * lens * visibility;
@@ -234,7 +237,8 @@ vec4 shadeMineral(vec2 local, vec2 halfBox, float radius, vec2 screen, vec2 back
   float edge = 1. - smoothstep(0., clamp(optics.bevel, 1., max(1., min(halfBox.x, halfBox.y))), -edgeDistance);
   float rim = 1. - smoothstep(.35, 1.8, -edgeDistance);
   vec2 p = local / 72.;
-  float broad = mineralGrain(p + vec2(8.,19.));
+  vec2 broadScale = profile == AMBER ? vec2(.66,.86) : vec2(1.);
+  float broad = mineralGrain(p * broadScale + vec2(8.,19.));
   float fine = mineralGrain(p * 2.6 + vec2(31.,6.));
   float depth = .76 + .49 * (.68 * broad + .32 * fine);
   vec2 flow = vec2(broad - .5, fine - .5);
@@ -296,12 +300,12 @@ vec4 shadeMineral(vec2 local, vec2 halfBox, float radius, vec2 screen, vec2 back
       break;
     }
     case AMBER: {
-      float ribbons = mineralGrain(vec2(p.x * .84 + .71 * fine, 1.9 * p.y));
-      float swirls = smoothstep(.19,.84,.62 * broad + .38 * ribbons);
-      body = mix(vec3(.55,.252,.066), vec3(.89,.585,.171), swirls);
-      body = mix(body, vec3(1.,.76,.30), .58 * smoothstep(.51,.85,swirls + .21 * (fine - .5)));
-      optics.absorption = mix(vec3(.37,1.04,2.52), vec3(.10,.49,1.64), swirls);
-      fill -= .14 * swirls;
+      float ribbons = mineralGrain(vec2(.72 * p.x + .36 * fine, 1.35 * p.y + .25 * p.x));
+      float swirls = smoothstep(.12,.88,.72 * broad + .28 * ribbons);
+      body = mix(vec3(.60,.28,.075), vec3(.92,.60,.16), swirls);
+      body = mix(body, vec3(1.,.78,.28), .54 * smoothstep(.49,.90,swirls));
+      optics.absorption = mix(vec3(.34,.95,2.45), vec3(.12,.54,1.71), swirls);
+      fill -= .12 * swirls;
       break;
     }
     case LABRADORITE: {
@@ -356,9 +360,18 @@ vec4 shadeMineral(vec2 local, vec2 halfBox, float radius, vec2 screen, vec2 back
   bool pale = profile == JADE || profile == FLUORITE || profile == AGATE;
   float lum = dot(color, lightWeights);
   float floorLight = pale ? .36 : .008;
-  float ceiling = pale ? 1. : .155 + .31 * rim;
   color += max(0., floorLight - lum);
-  color *= min(1., ceiling / max(max(lum, floorLight), .001));
+  lum = max(lum, floorLight);
+  if (profile == AMBER) {
+    // Compress the resin's luminance gradually, preserving variation in the
+    // gold while keeping the interior dark enough for white UI text.
+    float excess = max(0., lum - .105);
+    float compressed = min(lum, .105) + (.096 + .34 * rim) * (1. - exp(-7.5 * excess));
+    color *= min(1., compressed / lum);
+  } else {
+    float ceiling = pale ? 1. : .155 + .31 * rim;
+    color *= min(1., ceiling / lum);
+  }
   return vec4(sqrt(clamp(color, 0., 1.)), coverage);
 }
 

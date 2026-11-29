@@ -4,10 +4,13 @@
 
 OpalGL and the Regular/Opal picker are on `origin/main`. MineralGL's eight
 profiles are implemented in the checkout and deployed to the live FabGUI
-frontend at <http://127.0.0.1:8000>.
+frontend at <http://127.0.0.1:8000>, including the AmberGL redesign.
 
 ## What was done
 
+- Redesigned AmberGL with two layers of anchored fossil inclusions and
+  exposed persistent density, size, and depth controls only for AmberGL.
+  Bubbles bend the same backdrop as the surrounding resin.
 - Added MineralGL as a third glass type with eight optical profiles, persistent
   selection and preset support, and automatic text contrast for pale minerals.
   The standalone `~/projects/mineralGL` project supplies the shader and profile
@@ -59,6 +62,11 @@ frontend at <http://127.0.0.1:8000>.
 
 ## Verification
 
+- Verified AmberGL on the live frontend with Chromium. The Amber-only
+  sliders persisted across reloads and presets without rebuilding the backdrop.
+  All seven other profiles matched the previous shader pixel-for-pixel in a
+  white-backdrop test, where AmberGL's interior retained at least 4.74:1
+  contrast against white text at Off, default and maximum settings.
 - Verified all eight minerals in Chromium and native Qt Quick. Chromium
   switched profiles in one shader program, restored them across reloads and
   presets, and left the Regular and Opal choices working. Measured

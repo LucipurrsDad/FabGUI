@@ -172,6 +172,8 @@ qsb --qsbversion 64 --glsl '300 es,150' --hlsl 50 --msl 12 \
 
 Choose **Appearance → Glass → Mineral**, then pick **JadeGL**, **PatinaGL**, **SapphireGL**, **AmberGL**, **LabradoriteGL**, **ObsidianGL**, **FluoriteGL**, or **AgateGL**. Each has its own optics and material structure. Profiles reuse the same live backdrop and can be saved with an appearance preset.
 
+**AmberGL** exposes **Inclusion density**, **Inclusion size**, and **Inclusion depth**. Set density to **Off** for clear resin. Twigs, insects, mineral fragments, air bubbles, and plant debris stay fixed in the amber as the backdrop moves.
+
 The standalone `mineralGL` project documents a small Qt Quick preview for each profile with moving reference lines. FabGUI vendors `shaders/mineral.glsl` and `web/profiles.js` from that project in `static/mineralGL/`.
 
 ## Layout
