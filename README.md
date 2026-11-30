@@ -89,7 +89,7 @@ Open <http://127.0.0.1:8000> in Brave, Chrome, or another Chromium-compatible br
 
 The desktop app still uses the local `fabgui.service` and FabCLI. Fab downloads require the local backend and an internet connection. The service worker does not cache files or handle API requests.
 
-In **Authentication**, click **Sign in with Epic / Fab in terminal**, then follow the FabCLI prompts to complete Epic sign-in in your regular browser. When finished, return to FabGUI and click **Refresh sign-in status** to reload your account and library. If FabGUI cannot open a terminal, run `fabcli auth login --manual` yourself.
+In **Authentication**, click **Sign in with Epic / Fab in terminal**, then follow the FabCLI prompts to complete Epic sign-in in your regular browser. The terminal stays open to show the result. When it says sign-in is complete, you can close it or press Enter. Return to FabGUI and click **Refresh sign-in status** to reload your account and library. If FabGUI cannot open a terminal, run `fabcli auth login --manual` yourself.
 
 ## Updating
 

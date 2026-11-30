@@ -549,7 +549,7 @@ async function startLogin() {
   button.disabled = true;
   try {
     await api("/api/auth/login", { method: "POST", body: {} });
-    status.textContent = "Follow the terminal prompts. When you finish, click Refresh sign-in status.";
+    status.textContent = "Follow the terminal prompts. After it says sign-in is complete, you can close the terminal and click Refresh sign-in status.";
   } catch (error) {
     status.textContent = `${error.message} Run the command below in your terminal instead.`;
   } finally {

@@ -7,6 +7,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import uuid
@@ -154,7 +155,8 @@ def open_login_terminal():
     for name, options in terminals:
         terminal = shutil.which(name)
         if terminal:
-            command = [terminal, *options, os.path.abspath(binary), "auth", "login", "--manual"]
+            command = [terminal, *options, sys.executable, str(Path(__file__).resolve()),
+                       "--terminal-login", os.path.abspath(binary)]
             try:
                 process = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL)
             except OSError:
@@ -162,6 +164,30 @@ def open_login_terminal():
             threading.Thread(target=process.wait, daemon=True, name="fabgui-login-terminal").start()
             return
     raise RuntimeError("FabGUI could not open a supported terminal.")
+
+
+def terminal_login(binary):
+    """Run in the terminal's foreground and keep the result visible."""
+    try:
+        code = subprocess.run([binary, "auth", "login", "--manual"]).returncode
+    except KeyboardInterrupt:
+        print("\nSign-in cancelled.")
+        code = 130
+    except OSError as error:
+        print(f"\nCould not run FabCLI: {error}")
+        code = 1
+    else:
+        if code == 0:
+            print("\nSign-in complete. It's OK to close this terminal.")
+            print("Return to FabGUI and click Refresh sign-in status.")
+        else:
+            print(f"\nFabCLI sign-in did not complete (exit code {code}).")
+
+    try:
+        input("Press Enter to close this terminal, or close the window.")
+    except (EOFError, KeyboardInterrupt):
+        pass
+    return code
 
 
 def collect_proc(proc, timeout=None):
@@ -685,4 +711,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--terminal-login":
+        sys.exit(terminal_login(sys.argv[2]))
     main()

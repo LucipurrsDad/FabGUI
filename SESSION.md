@@ -12,6 +12,8 @@ service now starts with KDE's graphical session.
 - Replaced embedded WebView sign-in with a terminal launch of
   `fabcli auth login --manual` after Epic's CAPTCHA failed inside WebKit.
   The auth panel also shows the command and can refresh the session and library.
+- Kept the sign-in terminal open after FabCLI exits so the user can read the
+  result. Successful sign-in says it's OK to close the terminal.
 - Moved the user service from `default.target` to `graphical-session.target`.
   Reinstalling migrates the existing enablement. A server updated in place on
   an older unit can recover the desktop variables from systemd when opening
@@ -74,7 +76,9 @@ service now starts with KDE's graphical session.
   exercised the new browser button with a separate test executable in Konsole:
   the process received `auth login --manual`, with interactive stdin, stdout,
   and stderr. Refresh showed its test session and reloaded the library.
-  Cross-origin launch requests were rejected.
+  Cross-origin launch requests were rejected. Retested the terminal after
+  the CLI exited: the Konsole session stayed open, and pseudo-terminal probes
+  confirmed the prompt waits for Enter on success and failure.
 - On CachyOS/KDE, reproduced GTK initialization failure with the original
   service environment. Reinstalled the updated unit and verified the old
   enablement link was removed. The Sign in button started WebKit both on the
