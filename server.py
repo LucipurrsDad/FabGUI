@@ -4,6 +4,7 @@
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import threading
@@ -81,7 +82,33 @@ def save_settings():
         return False
 
 
-def fabcli_env():
+def systemd_display_env():
+    """Read desktop variables exported after an older FabGUI service started."""
+    try:
+        result = subprocess.run(
+            ["systemctl", "--user", "show-environment"], capture_output=True,
+            text=True, check=True, timeout=2,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {}
+
+    allowed = {"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR",
+               "XDG_SESSION_TYPE", "DBUS_SESSION_BUS_ADDRESS"}
+    display_env = {}
+    for line in result.stdout.splitlines():
+        name, _, value = line.partition("=")
+        if name not in allowed or not value:
+            continue
+        try:
+            words = shlex.split(value)
+        except ValueError:
+            continue
+        if len(words) == 1 and words[0]:
+            display_env[name] = words[0]
+    return display_env
+
+
+def fabcli_env(args):
     env = dict(os.environ)
     env["FABCLI_LIBRARY_CACHE"] = "1"
     env["FABCLI_NO_TIPS"] = "1"
@@ -89,6 +116,11 @@ def fabcli_env():
     # Do not prepend ~/.local/lib: it can shadow system shared libraries and
     # make FabCLI load an incompatible runtime.
     env.pop("LD_LIBRARY_PATH", None)
+    if args[:2] == ["auth", "login"] and "--manual" not in args:
+        if not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
+            for name, value in systemd_display_env().items():
+                if not env.get(name):
+                    env[name] = value
     return env
 
 
@@ -98,7 +130,7 @@ def fabcli_bin():
 
 def fabcli_proc(args):
     return subprocess.Popen([fabcli_bin()] + args, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, env=fabcli_env())
+                            stderr=subprocess.PIPE, text=True, env=fabcli_env(args))
 
 
 def collect_proc(proc, timeout=None):

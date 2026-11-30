@@ -135,7 +135,8 @@ cp -a "$SCRIPT_DIR/README.md" "$FABGUI_DIR/README.md" 2>/dev/null || true
 cat > "$SERVICE_FILE" <<EOF
 [Unit]
 Description=FabGUI - FabCLI Web Server
-After=network.target
+After=graphical-session-pre.target
+PartOf=graphical-session.target
 
 [Service]
 Type=simple
@@ -148,7 +149,7 @@ Environment=FABGUI_FABCLI=fabcli
 Environment="PATH=$fabcli_dir:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target
 EOF
 
 if [[ -f "$HOME/.bashrc" ]] && ! grep -Fq 'export PATH="$HOME/.local/bin:$PATH"' "$HOME/.bashrc"; then
@@ -156,7 +157,8 @@ if [[ -f "$HOME/.bashrc" ]] && ! grep -Fq 'export PATH="$HOME/.local/bin:$PATH"'
 fi
 
 systemctl --user daemon-reload
-systemctl --user enable fabgui.service
+# Remove the old default.target link when upgrading an existing installation.
+systemctl --user reenable fabgui.service
 systemctl --user restart fabgui.service
 
 echo

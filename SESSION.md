@@ -4,10 +4,14 @@
 
 OpalGL and the Regular/Opal picker are on `origin/main`. MineralGL's eight
 profiles are implemented in the checkout and deployed to the live FabGUI
-frontend at <http://127.0.0.1:8000>, including the AmberGL redesign.
+frontend at <http://127.0.0.1:8000>, including the AmberGL redesign. The live
+service now starts with KDE's graphical session.
 
 ## What was done
 
+- Moved the user service from `default.target` to `graphical-session.target`.
+  Reinstalling migrates the existing enablement. A server updated in place on
+  an older unit can recover the desktop variables from systemd at WebView login.
 - Redesigned AmberGL with two layers of anchored fossil inclusions and
   exposed persistent density, size, and depth controls only for AmberGL.
   Bubbles bend the same backdrop as the surrounding resin.
@@ -62,6 +66,12 @@ frontend at <http://127.0.0.1:8000>, including the AmberGL redesign.
 
 ## Verification
 
+- On CachyOS/KDE, reproduced GTK initialization failure with the original
+  service environment. Reinstalled the updated unit and verified the old
+  enablement link was removed. The Sign in button started WebKit both on the
+  live service and on a test unit with display variables stripped from its
+  server process. Stopped before completing Epic sign-in. Installed settings,
+  background video, and FabCLI binary hashes were unchanged.
 - Verified AmberGL on the live frontend with Chromium. The Amber-only
   sliders persisted across reloads and presets without rebuilding the backdrop.
   All seven other profiles matched the previous shader pixel-for-pixel in a

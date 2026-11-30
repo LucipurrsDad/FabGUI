@@ -77,7 +77,9 @@ cd FabGUI
 bash install.sh
 ```
 
-The installer checks the required packages and uses `sudo` only when system packages are missing. It copies FabGUI to `~/.local/share/fabgui`, then enables and starts `fabgui.service` for your user. It preserves an existing `settings.json` and saved background video. Run it as your regular desktop user.
+The installer checks the required packages and uses `sudo` only when system packages are missing. It copies FabGUI to `~/.local/share/fabgui`, then starts `fabgui.service` and enables it for the graphical session so the Epic sign-in WebView can use your display. It preserves an existing `settings.json` and saved background video. Run it as your regular desktop user.
+
+If your desktop does not activate systemd's `graphical-session.target`, run `systemctl --user start fabgui.service` from your desktop terminal after logging in.
 
 Open <http://127.0.0.1:8000> after installation.
 
@@ -96,6 +98,8 @@ curl -fsSL https://raw.githubusercontent.com/LucipurrsDad/FabGUI/main/update.sh 
 ```
 
 The updater downloads the latest public `main` archive, replaces the installed `server.py` and `static/`, preserves settings and saved video, and restarts the `fabgui.service` user unit if present. To use a non-default install directory, set `FABGUI_DIR` before running the updater. To install the version in a local checkout instead, run `bash install.sh` from that checkout.
+
+If your service was installed before graphical-session startup was added, rerun `bash install.sh` once to move it from user-manager startup to graphical login. The updated server can also pick up the display variables from systemd on sign-in if the old service started before the desktop.
 
 ## Run and troubleshoot
 
