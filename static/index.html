@@ -221,9 +221,12 @@
           </div>
         </div>
         <div class="auth-actions">
-          <button id="btnLogin" class="btn primary">Sign in with Epic / Fab</button>
+          <button id="btnLogin" class="btn primary">Sign in with Epic / Fab in terminal</button>
+          <button id="btnRefreshAuth" class="btn">Refresh sign-in status</button>
           <button id="btnLogout" class="btn danger">Sign out</button>
         </div>
+        <p id="authLoginMessage" role="status"></p>
+        <p>You can also sign in from your own terminal: <code>fabcli auth login --manual</code></p>
       </div>
     </section>
   </main>

@@ -108,7 +108,7 @@ def systemd_display_env():
     return display_env
 
 
-def fabcli_env(args):
+def fabcli_env():
     env = dict(os.environ)
     env["FABCLI_LIBRARY_CACHE"] = "1"
     env["FABCLI_NO_TIPS"] = "1"
@@ -116,11 +116,6 @@ def fabcli_env(args):
     # Do not prepend ~/.local/lib: it can shadow system shared libraries and
     # make FabCLI load an incompatible runtime.
     env.pop("LD_LIBRARY_PATH", None)
-    if args[:2] == ["auth", "login"] and "--manual" not in args:
-        if not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
-            for name, value in systemd_display_env().items():
-                if not env.get(name):
-                    env[name] = value
     return env
 
 
@@ -130,7 +125,43 @@ def fabcli_bin():
 
 def fabcli_proc(args):
     return subprocess.Popen([fabcli_bin()] + args, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, env=fabcli_env(args))
+                            stderr=subprocess.PIPE, text=True, env=fabcli_env())
+
+
+def open_login_terminal():
+    """Start FabCLI's manual login with the terminal owning its interactive I/O."""
+    binary = shutil.which(SETTINGS["fabcli_path"])
+    if binary is None:
+        raise RuntimeError("The configured FabCLI executable was not found.")
+
+    env = fabcli_env()
+    if not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
+        for name, value in systemd_display_env().items():
+            if not env.get(name):
+                env[name] = value
+    if not (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
+        raise RuntimeError("FabGUI cannot reach a desktop display.")
+
+    terminals = [
+        ("xdg-terminal-exec", []),
+        ("konsole", ["--separate", "-e"]),
+        ("gnome-terminal", ["--wait", "--"]),
+        ("xfce4-terminal", ["--disable-server", "-x"]),
+        ("x-terminal-emulator", ["-e"]),
+        ("alacritty", ["-e"]),
+        ("xterm", ["-e"]),
+    ]
+    for name, options in terminals:
+        terminal = shutil.which(name)
+        if terminal:
+            command = [terminal, *options, os.path.abspath(binary), "auth", "login", "--manual"]
+            try:
+                process = subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL)
+            except OSError:
+                continue
+            threading.Thread(target=process.wait, daemon=True, name="fabgui-login-terminal").start()
+            return
+    raise RuntimeError("FabGUI could not open a supported terminal.")
 
 
 def collect_proc(proc, timeout=None):
@@ -609,11 +640,19 @@ class FabGuiHandler(BaseHTTPRequestHandler):
                 except OSError:
                     pass
             return self._send_json(200, {"ok": True, "removed": removed})
-        body = self._read_body()
         if path == "/api/auth/login":
-            manual = bool(body.get("manual"))
-            jid = start_job("auth", lambda: ["auth", "login"] + (["--manual"] if manual else []), {})
-            return self._send_json(200, {"ok": True, "job_id": jid})
+            port = self.server.server_port
+            local_origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+            if self.headers.get("Origin") not in local_origins:
+                self.close_connection = True
+                return self._send_json(403, {"ok": False, "message": "Start sign-in from the local FabGUI page."})
+            self._read_body()
+            try:
+                open_login_terminal()
+            except RuntimeError as error:
+                return self._send_json(503, {"ok": False, "message": str(error)})
+            return self._send_json(200, {"ok": True})
+        body = self._read_body()
         if path == "/api/auth/logout":
             res = parse_fab_result(run_fab(["auth", "logout"]))
             return self._send_json(200, {"ok": res["ok"], "kind": res.get("kind"),

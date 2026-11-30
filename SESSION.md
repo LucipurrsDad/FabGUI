@@ -9,9 +9,13 @@ service now starts with KDE's graphical session.
 
 ## What was done
 
+- Replaced embedded WebView sign-in with a terminal launch of
+  `fabcli auth login --manual` after Epic's CAPTCHA failed inside WebKit.
+  The auth panel also shows the command and can refresh the session and library.
 - Moved the user service from `default.target` to `graphical-session.target`.
   Reinstalling migrates the existing enablement. A server updated in place on
-  an older unit can recover the desktop variables from systemd at WebView login.
+  an older unit can recover the desktop variables from systemd when opening
+  the sign-in terminal.
 - Redesigned AmberGL with two layers of anchored fossil inclusions and
   exposed persistent density, size, and depth controls only for AmberGL.
   Bubbles bend the same backdrop as the surrounding resin.
@@ -66,6 +70,11 @@ service now starts with KDE's graphical session.
 
 ## Verification
 
+- The user completed Epic sign-in manually in a regular browser. On KDE,
+  exercised the new browser button with a separate test executable in Konsole:
+  the process received `auth login --manual`, with interactive stdin, stdout,
+  and stderr. Refresh showed its test session and reloaded the library.
+  Cross-origin launch requests were rejected.
 - On CachyOS/KDE, reproduced GTK initialization failure with the original
   service environment. Reinstalled the updated unit and verified the old
   enablement link was removed. The Sign in button started WebKit both on the

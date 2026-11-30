@@ -41,7 +41,7 @@ LIBGL_ALWAYS_SOFTWARE=1 QTWEBENGINE_CHROMIUM_FLAGS=--ignore-gpu-blocklist qml6 d
 - **Standalone desktop app** — install from Brave, Chrome, or another Chromium-compatible browser and launch it from your app menu with the translucent graphite FAB icon.
 - **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of eight MineralGL materials. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
 - **Copy listing UID** — right-click a card to copy its Fab listing UID.
-- **Authentication** — sign in or out and view Epic/Fab session and account status (auth panel at the bottom of the page).
+- **Authentication** — sign in through a terminal and your regular browser, sign out, or view Epic/Fab session and account status (auth panel at the bottom of the page).
 
 Use the **Format** filter to show Complete Projects, Code Plugins, or Asset Packs. Engine version and distribution format come from Fab’s library metadata.
 
@@ -89,6 +89,8 @@ Open <http://127.0.0.1:8000> in Brave, Chrome, or another Chromium-compatible br
 
 The desktop app still uses the local `fabgui.service` and FabCLI. Fab downloads require the local backend and an internet connection. The service worker does not cache files or handle API requests.
 
+In **Authentication**, click **Sign in with Epic / Fab in terminal**, then follow the FabCLI prompts to complete Epic sign-in in your regular browser. When finished, return to FabGUI and click **Refresh sign-in status** to reload your account and library. If FabGUI cannot open a terminal, run `fabcli auth login --manual` yourself.
+
 ## Updating
 
 No Git checkout is needed to update an existing installation. Run this as the account that owns FabGUI (not with `sudo`):
@@ -99,7 +101,7 @@ curl -fsSL https://raw.githubusercontent.com/LucipurrsDad/FabGUI/main/update.sh 
 
 The updater downloads the latest public `main` archive, replaces the installed `server.py` and `static/`, preserves settings and saved video, and restarts the `fabgui.service` user unit if present. To use a non-default install directory, set `FABGUI_DIR` before running the updater. To install the version in a local checkout instead, run `bash install.sh` from that checkout.
 
-If your service was installed before graphical-session startup was added, rerun `bash install.sh` once to move it from user-manager startup to graphical login. The updated server can also pick up the display variables from systemd on sign-in if the old service started before the desktop.
+If your service was installed before graphical-session startup was added, rerun `bash install.sh` once to move it from user-manager startup to graphical login. The updated server can also pick up the display variables from systemd before opening the sign-in terminal if the old service started before the desktop.
 
 ## Run and troubleshoot
 

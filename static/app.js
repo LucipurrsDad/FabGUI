@@ -494,7 +494,7 @@ function clearFilters() {
 
 async function refreshAuthTab() {
   const d = await api("/api/auth/status").catch(() => ({ ok: false }));
-  if (!d || !d.ok) { $("#authStatusText").textContent = "Status unavailable"; return; }
+  if (!d || !d.ok) { $("#authStatusText").textContent = "Status unavailable"; return false; }
   if (d.authenticated) {
     $("#authStatusText").textContent = "Signed in";
     const fab = d.fab || {};
@@ -513,6 +513,7 @@ async function refreshAuthTab() {
   try { const w = await api("/api/auth/whoami"); who = w.data || who; } catch (error) {}
   $("#whoDisplayName").textContent = who.display_name || "—";
   $("#whoEmail").textContent = who.email || "—";
+  return d.authenticated;
 }
 
 const toastIcons = {
@@ -543,12 +544,17 @@ function toast(msg, kind = "info") {
 }
 
 async function startLogin() {
-  toast("Starting Fab login (a browser window should open)…", "info");
-  const j = await api("/api/auth/login", { method: "POST", body: { manual: false } });
-  watchJob(j.job_id, async (res) => {
-    if (res.ok) { toast("Login finished. Checking status…", "info"); await refreshAuthTab(); }
-    else { toast("Login failed: " + (res.message || "unknown"), "error"); }
-  }, async (err) => { toast("Login failed: " + (err.message || "unknown"), "error"); });
+  const button = $("#btnLogin");
+  const status = $("#authLoginMessage");
+  button.disabled = true;
+  try {
+    await api("/api/auth/login", { method: "POST", body: {} });
+    status.textContent = "Follow the terminal prompts. When you finish, click Refresh sign-in status.";
+  } catch (error) {
+    status.textContent = `${error.message} Run the command below in your terminal instead.`;
+  } finally {
+    button.disabled = false;
+  }
 }
 
 async function doLogout() {
@@ -570,6 +576,12 @@ async function init() {
   $("#btnHelp").addEventListener("click", () => $("#helpModal").classList.remove("hidden"));
   $("#helpModalClose").addEventListener("click", () => $("#helpModal").classList.add("hidden"));
   $("#btnLogin").addEventListener("click", startLogin);
+  $("#btnRefreshAuth").addEventListener("click", async () => {
+    if (await refreshAuthTab()) {
+      $("#authLoginMessage").textContent = "";
+      await loadLibrary();
+    }
+  });
   $("#btnLogout").addEventListener("click", doLogout);
   $("#resultsGrid").addEventListener("click", (event) => {
     const card = event.target.closest(".asset-card");

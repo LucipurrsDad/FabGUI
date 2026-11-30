@@ -227,7 +227,7 @@ tr:hover td { background: rgba(56, 139, 253, 0.06); }
 .auth-card h4 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
 .auth-card .kv { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 13px; }
 .auth-card .kv .k { color: var(--muted); }
-.auth-actions { margin-top: 18px; display: flex; gap: 10px; }
+.auth-actions { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px; }
 
 footer { padding: 14px 22px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; text-align: center; }
 
