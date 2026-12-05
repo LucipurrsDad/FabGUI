@@ -2,7 +2,7 @@
 
 ## Current build stage
 
-The combined library from the v0.2.2 preview is ready for `main` and the
+The combined library from the v0.2.2 preview is on `main` and in the
 installed app at <http://127.0.0.1:8000>. The separate preview checkout is
 `~/projects/FabGUI-v0.2.2-preview`.
 
@@ -93,6 +93,9 @@ Newest obtained sorting. The installed app uses its own FabCLI v0.2.2 binary.
   with 588 shared listing UIDs. **Newest obtained** showed all five construction
   listings reported missing. Exercised seller search, type and OBJ filtering,
   website links, and the Launcher download dialog in Chromium.
+- The installed app showed the same 738 cards after deployment. Verified all
+  five construction cards, the Unreal download dialog, and Fab token status
+  with the existing sign-in.
 - The preview downloaded the owned Simple Noise Generators plugin for
   UE 5.1 through `/api/download` (73,832,728 bytes). v0.2.2 reported a healthy
   Fab token session; v0.1.0 still loaded the cached Launcher library and
