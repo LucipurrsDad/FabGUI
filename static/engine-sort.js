@@ -30,7 +30,7 @@ window.latestEngine = function latestEngineAtOrBelow(asset) {
 
 window.filteredResults = function filteredResultsByEngineCap() {
   const query = state.filters.query.trim().toLocaleLowerCase();
-  return state.results.filter((asset) => {
+  const rows = state.results.filter((asset) => {
     const categories = categoryNames(asset);
     const engine = engineAtOrBelow(asset, state.filters.engine);
     const platforms = assetPlatforms(asset, state.filters.engine);
@@ -44,11 +44,6 @@ window.filteredResults = function filteredResultsByEngineCap() {
       if (!haystack.includes(query)) return false;
     }
     return true;
-  }).sort((a, b) => {
-    if (state.filters.sort === "title") {
-      return String(a.title || "").localeCompare(String(b.title || ""), undefined, { sensitivity: "base" });
-    }
-    const engineDifference = compareVersions(latestEngine(b) || "0", latestEngine(a) || "0");
-    return engineDifference || String(a.title || "").localeCompare(String(b.title || ""), undefined, { sensitivity: "base" });
   });
+  return sortLibraryResults(rows);
 };

@@ -36,7 +36,7 @@ LIBGL_ALWAYS_SOFTWARE=1 QTWEBENGINE_CHROMIUM_FLAGS=--ignore-gpu-blocklist qml6 d
 
 ## Features
 
-- **Owned library** — browse thumbnails, categories, distribution formats, and listed engine versions. Search your library, filter by engine, format, category, or platform, and sort by **Latest engine** or **A–Z**. FabGUI remembers your view.
+- **Owned library** — browse thumbnails, categories, distribution formats, and listed engine versions. Search your library, filter by engine, format, category, or platform, and sort by **Latest engine**, **Newest obtained**, or **A–Z**. FabGUI remembers your view. **Newest obtained** uses Fab's acquisition order with FabCLI 0.2.0 or newer and falls back to approximate library order where acquisition data is unavailable.
 - **Complete Projects, Code Plugins, and Asset Packs** — download listings from your owned library. Pick an engine version and compatible target platform in the download dialog. The progress pane stays docked during downloads and for **10 seconds** after the last job finishes, so you can see **Done! · 100%**.
 - **Standalone desktop app** — install from Brave, Chrome, or another Chromium-compatible browser and launch it from your app menu with the translucent graphite FAB icon.
 - **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of eight MineralGL materials. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.

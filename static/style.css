@@ -177,7 +177,7 @@ tr:hover td { background: rgba(56, 139, 253, 0.06); }
 .badge.gray { background: rgba(139, 152, 173, 0.15); color: var(--muted); }
 .badge.amber { background: rgba(210, 153, 34, 0.15); color: var(--amber); }
 
-.results-head { display: flex; justify-content: space-between; align-items: center; margin: 18px 0 0; }
+.results-head { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin: 18px 0 0; }
 .muted { color: var(--muted); }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
 

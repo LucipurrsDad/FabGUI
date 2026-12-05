@@ -5,10 +5,19 @@
 OpalGL and the Regular/Opal picker are on `origin/main`. MineralGL's eight
 profiles are implemented in the checkout and deployed to the live FabGUI
 frontend at <http://127.0.0.1:8000>, including the AmberGL redesign. The live
-service now starts with KDE's graphical session.
+service starts with KDE's graphical session and serves library refresh and
+Newest obtained sorting. The installed app uses its own FabCLI v0.2.2 binary.
 
 ## What was done
 
+- Added the **Newest obtained** sort. It orders the existing asset cards by
+  Fab's acquisition order using results from `fabcli library --sort newest`.
+  Unmatched cards follow ranked cards. FabGUI handles both old and new FabCLI
+  auth status formats so token-mode sessions display correctly.
+- FabGUI displays the cached owned library at startup, then runs
+  `fabcli library --refresh` in the background. Refresh library and Refresh
+  sign-in status use the same refresh function. The library shows “Syncing…”
+  during the request and keeps the displayed assets if the refresh fails.
 - Replaced embedded WebView sign-in with a terminal launch of
   `fabcli auth login --manual` after Epic's CAPTCHA failed inside WebKit.
   The auth panel also shows the command and can refresh the session and library.
@@ -72,6 +81,12 @@ service now starts with KDE's graphical session.
 
 ## Verification
 
+- On the live app, 603 of 609 cards matched Fab's acquisition order. Verified
+  newest-first rendering, search, persistence across reloads, both existing
+  sorts, the download options dialog, and v0.2.2 sign-in status.
+- Verified cache-first startup against the installed FabCLI: 609 assets were
+  visible while the forced refresh was running. Exercised manual refresh,
+  overlapping triggers, failed refreshes, and filter preservation.
 - The user completed Epic sign-in manually in a regular browser. On KDE,
   exercised the new browser button with a separate test executable in Konsole:
   the process received `auth login --manual`, with interactive stdin, stdout,

@@ -328,6 +328,16 @@ def cmd_library(params):
             "data": res.get("data"), "code": res.get("code")}
 
 
+def cmd_library_acquired():
+    res = parse_fab_result(run_fab(["library", "--sort", "newest", "--limit", "10000"]))
+    data = res["data"]
+    if not res["ok"] or not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        return {"ok": False, "message": res["message"] or "FabCLI did not return acquisition order."}
+    uids = list(dict.fromkeys(row["uid"] for row in data["results"]
+                             if isinstance(row, dict) and isinstance(row.get("uid"), str) and row["uid"]))
+    return {"ok": True, "uids": uids}
+
+
 def cmd_download(body):
     uid = str(body.get("uid") or "").strip()
     if not uid:
@@ -608,6 +618,8 @@ class FabGuiHandler(BaseHTTPRequestHandler):
             return self._send_json(200, {"ok": res["ok"], "data": data})
         if path == "/api/library":
             return self._send_json(200, cmd_library(query))
+        if path == "/api/library/acquired":
+            return self._send_json(200, cmd_library_acquired())
         if path == "/api/listing":
             res = parse_fab_result(run_fab(["listing", query.get("uid") or ""]))
             return self._send_json(200, {"ok": res["ok"], "kind": res.get("kind"),

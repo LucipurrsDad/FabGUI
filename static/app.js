@@ -7,6 +7,8 @@ const state = {
   filters: loadSavedFilters(),
 };
 
+let acquisitionRanks = null;
+
 const $ = (selector) => document.querySelector(selector);
 
 function loadSavedFilters() {
@@ -215,7 +217,7 @@ function setupFilters() {
 
 function filteredResults() {
   const query = state.filters.query.trim().toLocaleLowerCase();
-  return state.results.filter((asset) => {
+  const rows = state.results.filter((asset) => {
     const categories = categoryNames(asset);
     const engines = assetVersions(asset);
     const platforms = assetPlatforms(asset, state.filters.engine);
@@ -228,26 +230,75 @@ function filteredResults() {
       if (!haystack.includes(query)) return false;
     }
     return true;
-  }).sort((a, b) => {
-    if (state.filters.sort === "title") return String(a.title || "").localeCompare(String(b.title || ""), undefined, { sensitivity: "base" });
-    const engineDifference = compareVersions(latestEngine(b) || "0", latestEngine(a) || "0");
+  });
+  return sortLibraryResults(rows);
+}
+
+function sortLibraryResults(rows) {
+  const sort = state.filters.sort;
+  if (sort === "acquired") {
+    // The regular library has no acquisition dates. For unranked assets,
+    // the reverse of its mostly oldest-first order is a useful fallback.
+    rows.reverse();
+    if (!acquisitionRanks) return rows;
+    const unranked = acquisitionRanks.size;
+    return rows.sort((a, b) => (acquisitionRanks.get(listingUid(a)) ?? unranked) -
+      (acquisitionRanks.get(listingUid(b)) ?? unranked));
+  }
+  return rows.sort((a, b) => {
+    const engineDifference = sort === "title" ? 0 : compareVersions(latestEngine(b) || "0", latestEngine(a) || "0");
     return engineDifference || String(a.title || "").localeCompare(String(b.title || ""), undefined, { sensitivity: "base" });
   });
 }
 
-async function loadLibrary() {
-  $("#resultsLoading").classList.remove("hidden");
-  $("#resultsEmpty").classList.add("hidden");
+async function loadLibrary(refresh = false) {
+  const response = await api(refresh ? "/api/library?refresh=1" : "/api/library");
+  if (!response?.ok || !Array.isArray(response.data?.results)) {
+    throw new Error(response?.message || "FabCLI did not return a library.");
+  }
+  state.results = response.data.results;
+  state.results.forEach((asset) => { asset.owned = true; });
+  setupFilters();
+  renderResults();
+}
+
+let libraryRefreshing = false;
+
+async function refreshLibrary({ loadCached = false, acquisitionOnly = false } = {}) {
+  if (libraryRefreshing) return;
+  libraryRefreshing = true;
+  const button = $("#btnRefreshLibrary");
+  const status = $("#librarySyncStatus");
+  button.disabled = true;
   try {
-    const response = await api("/api/library");
-    state.results = (response.data && response.data.results) || [];
-    state.results.forEach((asset) => { asset.owned = true; });
-    setupFilters();
-    renderResults();
+    if (loadCached) {
+      $("#resultsLoading").classList.remove("hidden");
+      $("#resultsEmpty").classList.add("hidden");
+      // A failed cache load shouldn't stop the live refresh.
+      await loadLibrary().catch(() => {});
+      $("#resultsLoading").classList.add("hidden");
+    }
+    if (!acquisitionOnly) {
+      status.textContent = "Syncing…";
+      await loadLibrary(true).catch((error) => toast("Failed to refresh library: " + error.message, "error"));
+    }
+    if (state.filters.sort === "acquired") {
+      status.textContent = "Checking acquisition order…";
+      const response = await api("/api/library/acquired");
+      if (!response?.ok || !Array.isArray(response.uids)) {
+        throw new Error("FabCLI could not verify acquisition order.");
+      }
+      acquisitionRanks = new Map(response.uids.map((uid, index) => [uid, index]));
+      renderResults();
+    } else {
+      acquisitionRanks = null;
+    }
   } catch (error) {
-    toast("Failed to load library: " + error.message, "error");
+    toast(error.message + " Showing approximate acquisition order.", "error");
   } finally {
-    $("#resultsLoading").classList.add("hidden");
+    status.textContent = "";
+    button.disabled = false;
+    libraryRefreshing = false;
   }
 }
 
@@ -500,8 +551,13 @@ async function refreshAuthTab() {
     const fab = d.fab || {};
     $("#authEpicState").textContent = "OK";
     $("#authEpicExpires").textContent = d.expires_at || "—";
-    $("#fabSessionState").textContent = fab.session_present ? (fab.needs_refresh ? "Expired / needs refresh" : "OK") : "No Fab session";
-    $("#fabSessionDays").textContent = fab.days_remaining != null ? String(fab.days_remaining) : "—";
+    if (fab.mode === "token") {
+      $("#fabSessionState").textContent = fab.session_ok ? "OK" : "Unavailable";
+      $("#fabSessionDays").textContent = "—";
+    } else {
+      $("#fabSessionState").textContent = fab.session_present ? (fab.needs_refresh ? "Expired / needs refresh" : "OK") : "No Fab session";
+      $("#fabSessionDays").textContent = fab.days_remaining != null ? String(fab.days_remaining) : "—";
+    }
   } else {
     $("#authStatusText").textContent = "Not signed in";
     $("#authEpicState").textContent = "—";
@@ -568,18 +624,22 @@ async function init() {
     state.filters.sort = button.dataset.sort;
     document.querySelectorAll("[data-sort]").forEach((tab) => tab.setAttribute("aria-pressed", String(tab === button)));
     saveFilters(); renderResults();
+    if (state.filters.sort === "acquired" && !acquisitionRanks) {
+      refreshLibrary({ acquisitionOnly: true });
+    }
   }));
   $("#librarySearch").addEventListener("input", (event) => setFilter("query", event.target.value));
   [["#engineFilter", "engine"], ["#categoryFilter", "category"], ["#formatFilter", "format"], ["#platformFilter", "platform"]].forEach(([selector, key]) =>
     $(selector).addEventListener("change", (event) => setFilter(key, event.target.value)));
   $("#clearFilters").addEventListener("click", clearFilters);
+  $("#btnRefreshLibrary").addEventListener("click", () => refreshLibrary());
   $("#btnHelp").addEventListener("click", () => $("#helpModal").classList.remove("hidden"));
   $("#helpModalClose").addEventListener("click", () => $("#helpModal").classList.add("hidden"));
   $("#btnLogin").addEventListener("click", startLogin);
   $("#btnRefreshAuth").addEventListener("click", async () => {
     if (await refreshAuthTab()) {
       $("#authLoginMessage").textContent = "";
-      await loadLibrary();
+      await refreshLibrary();
     }
   });
   $("#btnLogout").addEventListener("click", doLogout);
@@ -620,7 +680,7 @@ async function init() {
     $("#helpModal").classList.add("hidden");
     state.pending = null;
   });
-  await loadLibrary();
+  refreshLibrary({ loadCached: true });
   await refreshAuthTab();
 }
 
