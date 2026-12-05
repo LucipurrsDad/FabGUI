@@ -28,22 +28,6 @@ window.latestEngine = function latestEngineAtOrBelow(asset) {
   return engineAtOrBelow(asset, state.filters.engine);
 };
 
-window.filteredResults = function filteredResultsByEngineCap() {
-  const query = state.filters.query.trim().toLocaleLowerCase();
-  const rows = state.results.filter((asset) => {
-    const categories = categoryNames(asset);
-    const engine = engineAtOrBelow(asset, state.filters.engine);
-    const platforms = assetPlatforms(asset, state.filters.engine);
-    if (state.filters.engine && !engine) return false;
-    if (state.filters.category && !categories.includes(state.filters.category)) return false;
-    if (state.filters.format && distributionMethod(asset) !== state.filters.format) return false;
-    if (state.filters.platform && !platforms.includes(state.filters.platform)) return false;
-    if (query) {
-      const haystack = [asset.title, asset.id, listingUid(asset), distributionMethod(asset), categories.join(" "), plainText(asset.description)]
-        .join(" ").toLocaleLowerCase();
-      if (!haystack.includes(query)) return false;
-    }
-    return true;
-  });
-  return sortLibraryResults(rows);
+window.matchesEngineFilter = function matchesEngineCap(asset, cap) {
+  return !cap || Boolean(engineAtOrBelow(asset, cap));
 };

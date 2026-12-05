@@ -167,6 +167,7 @@
             <input id="librarySearch" class="input library-search" type="search" placeholder="Search titles, categories…" aria-label="Search owned assets">
             <select id="engineFilter" class="input" aria-label="Filter by Unreal Engine version up to the selected version"><option value="">Any engine</option></select>
             <select id="categoryFilter" class="input" aria-label="Filter by Fab category"><option value="">All categories</option></select>
+            <select id="listingTypeFilter" class="input" aria-label="Filter by Fab listing type" hidden><option value="">All listing types</option></select>
             <select id="formatFilter" class="input" aria-label="Filter by distribution format"><option value="">All formats</option></select>
             <select id="platformFilter" class="input" aria-label="Filter by target platform"><option value="">All platforms</option></select>
             <button id="clearFilters" class="btn small" type="button">Clear</button>
@@ -254,6 +255,7 @@
       <ul class="help-list">
         <li>Filter assets by the newest supported engine up to your selected version.</li>
         <li>Card download options only list platforms compatible with the selected engine.</li>
+        <li>Cards marked Open on Fab use the listing page for downloads.</li>
         <li>Downloads use the Fab listing UID.</li>
         <li>Right-click a card to copy its listing UID.</li>
       </ul>

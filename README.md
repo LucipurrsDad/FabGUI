@@ -36,18 +36,20 @@ LIBGL_ALWAYS_SOFTWARE=1 QTWEBENGINE_CHROMIUM_FLAGS=--ignore-gpu-blocklist qml6 d
 
 ## Features
 
-- **Owned library** — browse thumbnails, categories, distribution formats, and listed engine versions. Search your library, filter by engine, format, category, or platform, and sort by **Latest engine**, **Newest obtained**, or **A–Z**. FabGUI remembers your view. **Newest obtained** uses Fab's acquisition order with FabCLI 0.2.0 or newer and falls back to approximate library order where acquisition data is unavailable.
+- **Owned library** — browse thumbnails, categories, distribution formats, and listed engine versions. Search your library, filter by engine, format, category, or platform, and sort by **Latest engine**, **Newest obtained**, or **A–Z**. With FabCLI 0.2.0 or newer, FabGUI also includes website-only listings and lets you search by seller, listing type, or file format. Website-only cards open on Fab for downloads. **Newest obtained** uses Fab's acquisition order and falls back to approximate library order where acquisition data is unavailable. FabGUI remembers your view.
 - **Complete Projects, Code Plugins, and Asset Packs** — download listings from your owned library. Pick an engine version and compatible target platform in the download dialog. The progress pane stays docked during downloads and for **10 seconds** after the last job finishes, so you can see **Done! · 100%**.
 - **Standalone desktop app** — install from Brave, Chrome, or another Chromium-compatible browser and launch it from your app menu with the translucent graphite FAB icon.
 - **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of eight MineralGL materials. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
 - **Copy listing UID** — right-click a card to copy its Fab listing UID.
 - **Authentication** — sign in through a terminal and your regular browser, sign out, or view Epic/Fab session and account status (auth panel at the bottom of the page).
 
-Use the **Format** filter to show Complete Projects, Code Plugins, or Asset Packs. Engine version and distribution format come from Fab’s library metadata.
+Use the **Format** filter for Unreal distribution types such as Complete Projects, Code Plugins, and Asset Packs, or for file formats such as FBX, OBJ, and glTF when Fab supplies them.
 
 ## Platform support
 
 FabGUI requires Python 3.8+ (standard library only), [FabCLI](https://github.com/zirklerite/FabCLI), and a systemd user session for the installer-managed service. The installer checks `/etc/os-release` and the distro's package manager.
+
+For the full library, use [FabCLI v0.2.2 or newer](https://github.com/zirklerite/FabCLI/releases/latest). FabCLI v0.1.0 still shows the Launcher library. To upgrade from v0.1.0, follow the upstream release's manual install instructions; the old `fabcli update` cannot install the current archive layout.
 
 | Linux family | Manager | Runtime packages |
 | --- | --- | --- |
@@ -64,6 +66,7 @@ Verify FabCLI is discoverable and its linked libraries resolve:
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
 fabcli --help
+fabcli --version
 ldd "$(command -v fabcli)" | grep 'not found' || true
 ```
 

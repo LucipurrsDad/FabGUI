@@ -2,6 +2,10 @@
 
 ## Current build stage
 
+The combined library from the v0.2.2 preview is ready for `main` and the
+installed app at <http://127.0.0.1:8000>. The separate preview checkout is
+`~/projects/FabGUI-v0.2.2-preview`.
+
 OpalGL and the Regular/Opal picker are on `origin/main`. MineralGL's eight
 profiles are implemented in the checkout and deployed to the live FabGUI
 frontend at <http://127.0.0.1:8000>, including the AmberGL redesign. The live
@@ -10,6 +14,10 @@ Newest obtained sorting. The installed app uses its own FabCLI v0.2.2 binary.
 
 ## What was done
 
+- Combined the paginated Fab website library with the Launcher library by
+  listing UID. Launcher cards retain their Unreal download options. Website-only
+  cards open the Fab listing page. Added seller and file-format search and Fab
+  listing-type filtering.
 - Added the **Newest obtained** sort. It orders the existing asset cards by
   Fab's acquisition order using results from `fabcli library --sort newest`.
   Unmatched cards follow ranked cards. FabGUI handles both old and new FabCLI
@@ -81,6 +89,15 @@ Newest obtained sorting. The installed app uses its own FabCLI v0.2.2 binary.
 
 ## Verification
 
+- The preview showed 738 cards from 609 Launcher and 717 website entries,
+  with 588 shared listing UIDs. **Newest obtained** showed all five construction
+  listings reported missing. Exercised seller search, type and OBJ filtering,
+  website links, and the Launcher download dialog in Chromium.
+- The preview downloaded the owned Simple Noise Generators plugin for
+  UE 5.1 through `/api/download` (73,832,728 bytes). v0.2.2 reported a healthy
+  Fab token session; v0.1.0 still loaded the cached Launcher library and
+  reported its legacy session status. CLI marketplace search returned 26
+  results across two pages.
 - On the live app, 603 of 609 cards matched Fab's acquisition order. Verified
   newest-first rendering, search, persistence across reloads, both existing
   sorts, the download options dialog, and v0.2.2 sign-in status.
@@ -169,6 +186,7 @@ Newest obtained sorting. The installed app uses its own FabCLI v0.2.2 binary.
 
 ## Next steps
 
+- Verify a fresh manual Epic sign-in from the regular app.
 - Review the experimental material on other GPUs and against real compositor
   textures before considering a Plasma integration.
 - Review the Fedora follow-up before publishing. Fedora desktop service

@@ -7,12 +7,13 @@ const state = {
   filters: loadSavedFilters(),
 };
 
-let acquisitionRanks = null;
+let libraryDetails = null;
+let launcherAssets = [];
 
 const $ = (selector) => document.querySelector(selector);
 
 function loadSavedFilters() {
-  const defaults = { query: "", engine: "", category: "", format: "", platform: "", sort: "latest" };
+  const defaults = { query: "", engine: "", category: "", type: "", format: "", platform: "", sort: "latest" };
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(FILTER_STORAGE_KEY) || "{}") }; }
   catch (error) { return defaults; }
 }
@@ -101,6 +102,10 @@ function listingUid(asset) {
   return libraryUid(asset) || String(asset.uid || asset.listing_uid || asset.listingUid || "");
 }
 
+function listingDetails(asset) {
+  return libraryDetails?.get(listingUid(asset));
+}
+
 function assetPlatforms(asset, engine = "") {
   const selectedEngine = normalizeEngine(engine);
   const platforms = new Set();
@@ -124,6 +129,11 @@ function categoryNames(asset) {
 
 function distributionMethod(asset) {
   return String(asset.distributionMethod || asset.distribution_method || "").trim();
+}
+
+function assetFormats(asset) {
+  const fileFormats = Object.keys(listingDetails(asset)?.formats || {});
+  return [...new Set([distributionMethod(asset), ...fileFormats].filter(Boolean))];
 }
 
 function formatLabel(value) {
@@ -206,27 +216,49 @@ function setupFilters() {
   }
 
   populate("#categoryFilter", categoryNames, state.filters.category, "All categories");
-  populate("#formatFilter", (asset) => distributionMethod(asset) ? [distributionMethod(asset)] : [], state.filters.format, "All formats", formatLabel);
+  const typeSelect = $("#listingTypeFilter");
+  populate("#listingTypeFilter", (asset) => {
+    const type = listingDetails(asset)?.type;
+    return type ? [type] : [];
+  }, state.filters.type, "All listing types", formatLabel);
+  typeSelect.hidden = typeSelect.options.length < 2;
+  if (libraryDetails) state.filters.type = typeSelect.value;
+  const formatNames = new Map();
+  state.results.forEach((asset) => {
+    for (const [code, name] of Object.entries(listingDetails(asset)?.formats || {})) {
+      formatNames.set(code, name);
+    }
+  });
+  populate("#formatFilter", assetFormats, state.filters.format, "All formats", (code) => formatNames.get(code) || formatLabel(code));
   populate("#platformFilter", (asset) => assetPlatforms(asset, state.filters.engine), state.filters.platform, "All platforms");
 
   $("#librarySearch").value = state.filters.query;
+  $("#librarySearch").placeholder = libraryDetails?.size ? "Search titles, sellers, types…" : "Search titles, categories…";
   document.querySelectorAll("[data-sort]").forEach((button) =>
     button.setAttribute("aria-pressed", String(button.dataset.sort === state.filters.sort)));
   saveFilters();
 }
 
+function matchesEngineFilter(asset, engine) {
+  return !engine || assetVersions(asset).includes(engine);
+}
+
 function filteredResults() {
   const query = state.filters.query.trim().toLocaleLowerCase();
+  const format = $("#formatFilter").value;
   const rows = state.results.filter((asset) => {
     const categories = categoryNames(asset);
-    const engines = assetVersions(asset);
-    const platforms = assetPlatforms(asset, state.filters.engine);
-    if (state.filters.engine && !engines.includes(state.filters.engine)) return false;
+    const details = listingDetails(asset);
+    if (!matchesEngineFilter(asset, state.filters.engine)) return false;
     if (state.filters.category && !categories.includes(state.filters.category)) return false;
-    if (state.filters.format && distributionMethod(asset) !== state.filters.format) return false;
-    if (state.filters.platform && !platforms.includes(state.filters.platform)) return false;
+    if (libraryDetails && state.filters.type && details?.type !== state.filters.type) return false;
+    if (format && !assetFormats(asset).includes(format)) return false;
+    if (state.filters.platform && !assetPlatforms(asset, state.filters.engine).includes(state.filters.platform)) return false;
     if (query) {
-      const haystack = [asset.title, asset.id, listingUid(asset), distributionMethod(asset), categories.join(" "), plainText(asset.description)].join(" ").toLocaleLowerCase();
+      const haystack = [asset.title, asset.id, listingUid(asset), distributionMethod(asset), categories.join(" "),
+        details?.seller, details?.type, details?.type && formatLabel(details.type),
+        Object.values(details?.formats || {}).join(" "), plainText(asset.description)]
+        .join(" ").toLocaleLowerCase();
       if (!haystack.includes(query)) return false;
     }
     return true;
@@ -240,10 +272,10 @@ function sortLibraryResults(rows) {
     // The regular library has no acquisition dates. For unranked assets,
     // the reverse of its mostly oldest-first order is a useful fallback.
     rows.reverse();
-    if (!acquisitionRanks) return rows;
-    const unranked = acquisitionRanks.size;
-    return rows.sort((a, b) => (acquisitionRanks.get(listingUid(a)) ?? unranked) -
-      (acquisitionRanks.get(listingUid(b)) ?? unranked));
+    if (!libraryDetails) return rows;
+    const unranked = libraryDetails.size;
+    return rows.sort((a, b) => (listingDetails(a)?.rank ?? unranked) -
+      (listingDetails(b)?.rank ?? unranked));
   }
   return rows.sort((a, b) => {
     const engineDifference = sort === "title" ? 0 : compareVersions(latestEngine(b) || "0", latestEngine(a) || "0");
@@ -256,15 +288,26 @@ async function loadLibrary(refresh = false) {
   if (!response?.ok || !Array.isArray(response.data?.results)) {
     throw new Error(response?.message || "FabCLI did not return a library.");
   }
-  state.results = response.data.results;
-  state.results.forEach((asset) => { asset.owned = true; });
+  launcherAssets = response.data.results;
+  launcherAssets.forEach((asset) => { asset.owned = true; });
+  updateLibraryCards();
+}
+
+function updateLibraryCards() {
+  const launcherUids = new Set(launcherAssets.map(listingUid));
+  state.results = [...launcherAssets];
+  for (const [uid, details] of libraryDetails || []) {
+    if (!launcherUids.has(uid) && details.title) {
+      state.results.push({ uid, title: details.title, thumbnail: details.thumbnail, websiteOnly: true, owned: true });
+    }
+  }
   setupFilters();
   renderResults();
 }
 
 let libraryRefreshing = false;
 
-async function refreshLibrary({ loadCached = false, acquisitionOnly = false } = {}) {
+async function refreshLibrary({ loadCached = false, detailsOnly = false } = {}) {
   if (libraryRefreshing) return;
   libraryRefreshing = true;
   const button = $("#btnRefreshLibrary");
@@ -278,23 +321,21 @@ async function refreshLibrary({ loadCached = false, acquisitionOnly = false } = 
       await loadLibrary().catch(() => {});
       $("#resultsLoading").classList.add("hidden");
     }
-    if (!acquisitionOnly) {
+    if (!detailsOnly) {
       status.textContent = "Syncing…";
       await loadLibrary(true).catch((error) => toast("Failed to refresh library: " + error.message, "error"));
     }
-    if (state.filters.sort === "acquired") {
-      status.textContent = "Checking acquisition order…";
-      const response = await api("/api/library/acquired");
-      if (!response?.ok || !Array.isArray(response.uids)) {
-        throw new Error("FabCLI could not verify acquisition order.");
-      }
-      acquisitionRanks = new Map(response.uids.map((uid, index) => [uid, index]));
-      renderResults();
-    } else {
-      acquisitionRanks = null;
+    status.textContent = "Checking listing details…";
+    const response = await api("/api/library/acquired");
+    if (!response?.ok || !Array.isArray(response.uids)) {
+      throw new Error("FabCLI could not load listing details.");
     }
+    libraryDetails = new Map(response.uids.map((uid, rank) => [uid, { ...response.listings?.[uid], rank }]));
+    updateLibraryCards();
   } catch (error) {
-    toast(error.message + " Showing approximate acquisition order.", "error");
+    if (state.filters.sort === "acquired" && !libraryDetails) {
+      toast(error.message + " Showing approximate acquisition order.", "error");
+    }
   } finally {
     status.textContent = "";
     button.disabled = false;
@@ -348,10 +389,14 @@ function rowHtml(asset) {
     engine ? `<span class="asset-meta-chip engine">${esc(engine.replace("UE_", "UE "))}</span>` : "",
     ...categories.map((category) => `<span class="asset-meta-chip category">${esc(category)}</span>`),
     method ? `<span class="asset-meta-chip">${esc(formatLabel(method))}</span>` : "",
+    asset.websiteOnly ? '<span class="asset-meta-chip">Open on Fab</span>' : "",
   ].filter(Boolean).join("");
-  return `<div class="asset-card" data-uid="${esc(uid)}" data-title="${esc(title)}" role="button" tabindex="0" aria-label="Download ${esc(title)}">
-    ${imageCell}<div class="asset-card-body"><div class="asset-card-title">${esc(title)}</div>${chips ? `<div class="asset-card-meta">${chips}</div>` : ""}</div>
-  </div>`;
+  const card = `class="asset-card" data-uid="${esc(uid)}" data-title="${esc(title)}"`;
+  const content = `${imageCell}<div class="asset-card-body"><div class="asset-card-title">${esc(title)}</div>${chips ? `<div class="asset-card-meta">${chips}</div>` : ""}</div>`;
+  if (asset.websiteOnly) {
+    return `<a ${card} href="https://www.fab.com/listings/${encodeURIComponent(uid)}" target="_blank" rel="noopener" aria-label="Open ${esc(title)} on Fab">${content}</a>`;
+  }
+  return `<div ${card} role="button" tabindex="0" aria-label="Download ${esc(title)}">${content}</div>`;
 }
 
 async function openDownloadModal(uid, title) {
@@ -537,7 +582,7 @@ async function copyUid(uid, anchor) {
 
 function setFilter(key, value) { state.filters[key] = value; saveFilters(); renderResults(); }
 function clearFilters() {
-  state.filters = { query: "", engine: "", category: "", format: "", platform: "", sort: "latest" };
+  state.filters = { query: "", engine: "", category: "", type: "", format: "", platform: "", sort: "latest" };
   setupFilters(); renderResults();
 }
 
@@ -624,12 +669,13 @@ async function init() {
     state.filters.sort = button.dataset.sort;
     document.querySelectorAll("[data-sort]").forEach((tab) => tab.setAttribute("aria-pressed", String(tab === button)));
     saveFilters(); renderResults();
-    if (state.filters.sort === "acquired" && !acquisitionRanks) {
-      refreshLibrary({ acquisitionOnly: true });
+    if (state.filters.sort === "acquired" && !libraryDetails) {
+      refreshLibrary({ detailsOnly: true });
     }
   }));
   $("#librarySearch").addEventListener("input", (event) => setFilter("query", event.target.value));
-  [["#engineFilter", "engine"], ["#categoryFilter", "category"], ["#formatFilter", "format"], ["#platformFilter", "platform"]].forEach(([selector, key]) =>
+  [["#engineFilter", "engine"], ["#categoryFilter", "category"], ["#listingTypeFilter", "type"],
+    ["#formatFilter", "format"], ["#platformFilter", "platform"]].forEach(([selector, key]) =>
     $(selector).addEventListener("change", (event) => setFilter(key, event.target.value)));
   $("#clearFilters").addEventListener("click", clearFilters);
   $("#btnRefreshLibrary").addEventListener("click", () => refreshLibrary());
@@ -644,12 +690,12 @@ async function init() {
   });
   $("#btnLogout").addEventListener("click", doLogout);
   $("#resultsGrid").addEventListener("click", (event) => {
-    const card = event.target.closest(".asset-card");
+    const card = event.target.closest(".asset-card[role=button]");
     if (card && card.dataset.uid) openDownloadModal(card.dataset.uid, card.dataset.title);
   });
   $("#resultsGrid").addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
-    const card = event.target.closest(".asset-card");
+    const card = event.target.closest(".asset-card[role=button]");
     if (!card || !card.dataset.uid) return;
     event.preventDefault();
     openDownloadModal(card.dataset.uid, card.dataset.title);

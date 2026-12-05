@@ -328,14 +328,52 @@ def cmd_library(params):
             "data": res.get("data"), "code": res.get("code")}
 
 
+def fab_listing_summary(listing):
+    publisher = listing["publisher"] if isinstance(listing.get("publisher"), dict) else {}
+    formats = {}
+    for asset_format in listing.get("assetFormats") or []:
+        format_type = asset_format.get("assetFormatType") if isinstance(asset_format, dict) else None
+        if isinstance(format_type, dict) and isinstance(format_type.get("code"), str):
+            code = format_type["code"]
+            name = format_type.get("name")
+            formats[code] = name if isinstance(name, str) and name else code
+
+    thumbnail = ""
+    for media in listing.get("thumbnails") or []:
+        if not isinstance(media, dict):
+            continue
+        small = next((image.get("url") for image in media.get("images") or []
+                      if isinstance(image, dict) and image.get("width") == 320 and image.get("url")), None)
+        url = small or media.get("mediaUrl")
+        if isinstance(url, str) and url.startswith("https://"):
+            thumbnail = url
+            break
+
+    listing_type = listing.get("listingType")
+    seller = publisher.get("sellerName")
+    title = listing.get("title")
+    return {
+        "title": title.strip() if isinstance(title, str) else "",
+        "type": listing_type.strip() if isinstance(listing_type, str) else "",
+        "seller": seller.strip() if isinstance(seller, str) else "",
+        "thumbnail": thumbnail,
+        "formats": formats,
+    }
+
+
 def cmd_library_acquired():
     res = parse_fab_result(run_fab(["library", "--sort", "newest", "--limit", "10000"]))
     data = res["data"]
     if not res["ok"] or not isinstance(data, dict) or not isinstance(data.get("results"), list):
         return {"ok": False, "message": res["message"] or "FabCLI did not return acquisition order."}
-    uids = list(dict.fromkeys(row["uid"] for row in data["results"]
-                             if isinstance(row, dict) and isinstance(row.get("uid"), str) and row["uid"]))
-    return {"ok": True, "uids": uids}
+    listings = {}
+    for row in data["results"]:
+        uid = row.get("uid") if isinstance(row, dict) else None
+        if not isinstance(uid, str) or not uid or uid in listings:
+            continue
+        listing = row["listing"] if isinstance(row.get("listing"), dict) else {}
+        listings[uid] = fab_listing_summary(listing)
+    return {"ok": True, "uids": list(listings), "listings": listings}
 
 
 def cmd_download(body):
