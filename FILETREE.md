@@ -24,7 +24,9 @@ FabGUI/
 │   │   └── glass-showcase.html         Crystal, Prism and Aurora scene using the app shader
 │   └── screenshots/
 │       ├── fabgui-glass-demo.gif        Looping liquid-glass demo for the README
-│       └── fabgui-pre-liquid-glass.png  Screenshot of the original UI
+│       ├── fabgui-pre-liquid-glass.png  Screenshot of the original UI
+│       ├── gemstones-milky-opal.jpg     Milky Opal and its Glass controls
+│       └── gemstones-ruby.jpg           RubyGL and its Glass controls
 ├── qt/
 │   └── opalGL/
 │       ├── OpalMaterial.qml           Reusable Qt Quick material and appearance transition

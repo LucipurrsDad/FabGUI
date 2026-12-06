@@ -1,5 +1,68 @@
 // Shared by the Qt Quick and WebGL fragment stages. Coordinates are logical
 // pixels; the host supplies sampleOpalBackdrop() for its texture orientation.
+// Shared gemstone optics. Keep this block in sync with OpalGL and Tahoe.
+// Settings: grain size (0.5–1.5), size randomness, iridescence, inclusions.
+float gemGrainSize(float seed, vec4 settings) {
+  return clamp(settings.x, .5, 1.5) * (1. + .30 * settings.y * (2. * seed - 1.));
+}
+
+vec3 gemFleckFlash(float view, float seed, bool ruby) {
+  float alignment = 1. - smoothstep(.035, .29, abs(view - (.79 * seed - .39)));
+  vec3 low = ruby ? vec3(.31,.012,.028) : vec3(.037,.04,.29);
+  vec3 high = ruby ? vec3(.57,.075,.18) : vec3(.036,.21,.44);
+  return mix(low, high, smoothstep(-.45, .45, view + .26 * seed)) * alignment;
+}
+
+vec3 gemSeed(vec2 cell) {
+  vec3 p = fract(mod(cell, 289.).xyx * vec3(.1031,.1030,.0973));
+  p += dot(p, p.yxz + 33.33);
+  return fract((p.xxy + p.yzz) * p.zyx);
+}
+
+vec4 gemInclusionPlane(vec2 point, float pixelWidth, float view, float amount,
+                       float depth, vec3 tint) {
+  vec2 grid = point / 38.;
+  vec3 seed = gemSeed(floor(grid));
+  if (seed.x >= amount * mix(.63, .38, depth)) return vec4(0.);
+  vec3 shape = gemSeed(floor(grid) + vec2(37., 91.));
+  vec2 offset = (fract(grid) - mix(vec2(.21), vec2(.79), seed.yz)) * 38.;
+  float size = mix(1.2, 3.05, shape.x) * mix(1., .69, depth);
+  float softness = .23 + .42 * depth + .54 * pixelWidth;
+  float extent = 1.34 * size + softness;
+  if (dot(offset, offset) > extent * extent) return vec4(0.);
+  float angle = 6.2831853 * shape.y;
+  vec2 axis = vec2(cos(angle), sin(angle));
+  vec2 p = vec2(dot(offset, axis), dot(offset, vec2(-axis.y, axis.x))) / size;
+  float distanceToChip;
+  if (shape.z < .23) {
+    distanceToChip = length(p) - .43; // mineral pinpoint
+  } else if (shape.z > .89) {
+    distanceToChip = max(abs(p.y) - .12 * (1. - .6 * p.x), abs(p.x) - 1.); // needle
+  } else {
+    distanceToChip = max(max(p.x - .62, -.85 - p.x),
+      max(abs(dot(p, vec2(.35,.94)) + .13 * shape.x) - .44,
+          abs(dot(p, vec2(.79,-.61))) - .62));
+  }
+  float coverage = 1. - smoothstep(-softness, softness, distanceToChip * size);
+  float plane = depth + .14 * (shape.x - .5);
+  float visibility = coverage * (1. - .49 * plane);
+  float facing = view + .32 * axis.x - .72 * (shape.x - .5);
+  float flash = (1. - smoothstep(.04, .27, abs(facing))) *
+    smoothstep(-.24, .26, dot(p, vec2(.63,-.78)));
+  return vec4(tint * visibility * (.083 + .47 * flash), .30 * visibility);
+}
+
+vec3 gemEmbeddedInclusions(vec3 color, vec2 local, float pixelWidth, float view,
+                           float amount, vec3 tint) {
+  if (amount <= 0.) return color;
+  vec2 parallax = vec2(5. + 9. * view, -3.);
+  vec4 near = gemInclusionPlane(local + .21 * parallax, pixelWidth, view, amount, .23, tint);
+  vec4 far = gemInclusionPlane(mat2(.94,.34,-.34,.94) * (local + .78 * parallax) +
+    vec2(41., 63.), pixelWidth, view, amount, .78, tint.zxy * .67 + tint * .33);
+  return (color * (1. - far.a) + far.rgb) * (1. - near.a) + near.rgb;
+}
+// End shared gemstone optics.
+
 struct OpalMaterial {
   vec4 tintAndNight; // artist tint multiplier (RGB), day/night interpolation
   vec4 optics;      // substrate density, IOR, refraction, scattering
@@ -32,7 +95,7 @@ vec3 spectralBands(float wavelength) {
 }
 
 vec3 mineralPocket(vec2 position, float footprint, float formation, float angle,
-                   float night, float illumination) {
+                   float night, float illumination, vec4 gemstone) {
   // Jitter each pocket's center, proportions and hue. Its silhouette stays
   // inside the cell; staggering the layers hides the underlying lattice.
   vec2 cell = mod(floor(position), 289.);
@@ -44,17 +107,18 @@ vec3 mineralPocket(vec2 position, float footprint, float formation, float angle,
   vec2 facet = abs(offset * mix(vec2(.86), vec2(1.37), seed.yx));
   float distanceToCore = max(facet.x, .55 * facet.x + .89 * facet.y);
 
-  float reach = mix(.15, .28, seed.x);
+  float reach = mix(.15, .28, seed.x) * gemGrainSize(seed.y, gemstone);
   float body = 1. - smoothstep(.41 * reach, reach, distanceToCore);
   float core = 1. - smoothstep(.12 * reach, .49 * reach, distanceToCore);
   float bodyLight = smoothstep(.32, .73, formation) * mix(.47, .78, illumination);
   float coreLight = smoothstep(.53, .79, formation + .23 * (seed.y - .5))
     * mix(.49, .84, night) * (1. - .30 * illumination);
 
-  float hue = mix(.04 + .70 * seed.z, .04 + .63 * seed.z, night) + angle;
+  float hue = mix(.04 + .70 * seed.z, .04 + .63 * seed.z, night) + angle * gemstone.z;
   hue = mix(hue, .94, smoothstep(.91, .98, seed.z));
   // Let the fine layers fade out when they no longer resolve on the display.
-  float detail = 1. - smoothstep(.20, .58, footprint);
+  float detail = (1. - smoothstep(.20, .58, footprint)) *
+    smoothstep(0., .075, .5 - max(abs(fract(position.x) - .5), abs(fract(position.y) - .5)));
   return spectralBands(hue) * (body * bodyLight + core * coreLight) * detail;
 }
 
@@ -64,7 +128,7 @@ vec3 linearBackdrop(vec2 position, vec2 size) {
 }
 
 vec4 shadeOpal(vec2 local, vec2 halfBox, float radius, vec2 screen, vec2 backdropSize,
-               OpalMaterial material) {
+               OpalMaterial material, vec4 gemstone, float viewAngle) {
   vec2 point = local - halfBox;
   vec2 q = abs(point) - halfBox + radius;
   vec2 corner = max(q, 0.);
@@ -133,15 +197,15 @@ vec4 shadeOpal(vec2 local, vec2 halfBox, float radius, vec2 screen, vec2 backdro
   // Each projected layer has its own footprint and parallax. Smaller, more
   // attenuated pockets appear underneath the brighter near-surface ones.
   vec2 lightDirection = vec2(-.53, -.85);
-  float angle = .065 * rim * dot(normal, lightDirection);
+  float angle = viewAngle * .24 + .185 * rim * dot(normal, lightDirection);
   vec2 pocketPoint = 2.18 * p + 1.5 * warp;
   float footprint = 2.18 * max(localFootprint.x, localFootprint.y) / scale;
   vec3 shallowPocket = mineralPocket(pocketPoint + .55 * parallax + vec2(7., 13.), footprint,
-    shallow + .14 * (deep - .5), angle, night, illumination);
+    shallow + .14 * (deep - .5), angle, night, illumination, gemstone);
   vec3 middlePocket = mineralPocket(rotateLayer * (1.34 * pocketPoint + 1.8 * parallax) + vec2(31., 19.), 1.34 * footprint,
-    middle + .17 * (shallow - .5), -.64 * angle, night, illumination) * (.69 + .31 * transmission);
+    middle + .17 * (shallow - .5), -.64 * angle, night, illumination, gemstone) * (.69 + .31 * transmission);
   vec3 deepPocket = mineralPocket(1.92 * pocketPoint + 3.65 * parallax + vec2(13., 61.), 1.92 * footprint,
-    deep + .20 * (middle - .5), -1.3 * angle, night, illumination) * (.44 + .56 * transmission);
+    deep + .20 * (middle - .5), -1.3 * angle, night, illumination, gemstone) * (.44 + .56 * transmission);
   float spectralDepth = material.mineral.y * (1. - exp(-1.5 * depth));
   // A faint, coherent scattering bed connects nearby pockets to the stone.
   float mineralCloud = smoothstep(.35, .76, structure);
@@ -149,6 +213,9 @@ vec4 shadeOpal(vec2 local, vec2 halfBox, float radius, vec2 screen, vec2 backdro
   color += cloudColor * mineralCloud * spectralDepth * mix(.15, .11, night);
   color += (shallowPocket + complexity * (.78 * middlePocket + .54 * deepPocket))
     * spectralDepth * mix(.68, .72, night);
+  color = gemEmbeddedInclusions(color, local, max(localFootprint.x, localFootprint.y),
+    viewAngle + .36 * rim * dot(normal, lightDirection), gemstone.w,
+    mix(vec3(.15,.42,.50), vec3(.26,.63,.51), night));
 
   float f0 = (ior - 1.) / (ior + 1.);
   float fresnel = mix(f0 * f0, 1., pow(1. - cos(incidence), 5.));
@@ -171,4 +238,9 @@ vec4 shadeOpal(vec2 local, vec2 halfBox, float radius, vec2 screen, vec2 backdro
   color += max(0., floorLight - luminance);
   color *= min(1., ceiling / max(max(luminance, floorLight), .001));
   return vec4(sqrt(clamp(color, 0., 1.)), mask);
+}
+
+vec4 shadeOpal(vec2 local, vec2 halfBox, float radius, vec2 screen, vec2 backdropSize,
+               OpalMaterial material) {
+  return shadeOpal(local, halfBox, radius, screen, backdropSize, material, vec4(1., 0., .35, 0.), 0.);
 }

@@ -39,7 +39,7 @@ LIBGL_ALWAYS_SOFTWARE=1 QTWEBENGINE_CHROMIUM_FLAGS=--ignore-gpu-blocklist qml6 d
 - **Owned library** — browse thumbnails, categories, distribution formats, and listed engine versions. Search your library, filter by engine, format, category, or platform, and sort by **Latest engine**, **Newest obtained**, or **A–Z**. With FabCLI 0.2.0 or newer, FabGUI also includes website-only listings and lets you search by seller, listing type, or file format. Website-only cards open on Fab for downloads. **Newest obtained** uses Fab's acquisition order and falls back to approximate library order where acquisition data is unavailable. FabGUI remembers your view.
 - **Complete Projects, Code Plugins, and Asset Packs** — download listings from your owned library. Pick an engine version and compatible target platform in the download dialog. The progress pane stays docked during downloads and for **10 seconds** after the last job finishes, so you can see **Done! · 100%**.
 - **Standalone desktop app** — install from Brave, Chrome, or another Chromium-compatible browser and launch it from your app menu with the translucent graphite FAB icon.
-- **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of eight MineralGL materials. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
+- **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of nine MineralGL materials, including RubyGL. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
 - **Copy listing UID** — right-click a card to copy its Fab listing UID.
 - **Authentication** — sign in through a terminal and your regular browser, sign out, or view Epic/Fab session and account status (auth panel at the bottom of the page).
 
@@ -179,7 +179,13 @@ qsb --qsbversion 64 --glsl '300 es,150' --hlsl 50 --msl 12 \
 
 ### MineralGL
 
-Choose **Appearance → Glass → Mineral**, then pick **JadeGL**, **PatinaGL**, **SapphireGL**, **AmberGL**, **LabradoriteGL**, **ObsidianGL**, **FluoriteGL**, or **AgateGL**. Each has its own optics and material structure. Profiles reuse the same live backdrop and can be saved with an appearance preset.
+Choose **Appearance → Glass → Mineral**, then pick **JadeGL**, **PatinaGL**, **SapphireGL**, **AmberGL**, **LabradoriteGL**, **ObsidianGL**, **FluoriteGL**, **AgateGL**, or **RubyGL**. Each has its own optics and material structure. Profiles reuse the same live backdrop and can be saved with an appearance preset.
+
+### Gemstone update
+
+RubyGL joins MineralGL with polished corundum, burgundy depth, scarlet facets, and its own **Transparency** slider. RubyGL, SapphireGL, Milky Opal, and Black Opal each remember **Grain Size**, **Grain Size Randomness**, **Iridescence**, and **Inclusions** independently. A zero iridescence setting retains the base crystal and opal colors; zero inclusions removes the embedded mineral fragments. Existing appearance presets load with defaults for the added controls.
+
+[RubyGL screenshot](docs/screenshots/gemstones-ruby.jpg) · [Milky Opal screenshot](docs/screenshots/gemstones-milky-opal.jpg)
 
 **AmberGL** exposes **Inclusion density**, **Inclusion size**, and **Inclusion depth**. Set density to **Off** for clear resin. Twigs, insects, mineral fragments, air bubbles, and plant debris stay fixed in the amber as the backdrop moves.
 

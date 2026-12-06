@@ -9,6 +9,20 @@ const WALLPAPERS = {
 };
 const percent = (value) => `${Math.round(value * 100)}%`;
 const pixels = (value) => `${value.toFixed(1)} px`;
+const automaticNight = matchMedia("(prefers-color-scheme: dark)");
+const gemstoneRanges = [
+  ["grainSize", "gemGrainSize", "Grain Size", .5, 1.5, .01, 1, percent],
+  ["grainSizeRandomness", "gemGrainRandomness", "Grain Size Randomness", 0, 1, .01, 0, percent],
+  ["iridescence", "gemIridescence", "Iridescence", 0, 1, .01, 0, percent],
+  ["inclusions", "gemInclusions", "Inclusions", 0, 1, .01, 0, percent],
+];
+const standardGemstone = Object.fromEntries(gemstoneRanges.map(([key, , , , , , initial]) => [key, initial]));
+const gemstoneDefaults = {
+  sapphire: { ...standardGemstone },
+  ruby: { ...standardGemstone, grainSizeRandomness: .25, iridescence: .35, inclusions: .44 },
+  "milky-opal": { ...standardGemstone, iridescence: .35 },
+  "black-opal": { ...standardGemstone, iridescence: .35 },
+};
 const ranges = {
   glassOptics: [
     ["tint", "glassTint", "Glass tint", 0, 75, 1, 24, (value) => `${value}%`],
@@ -37,6 +51,9 @@ const ranges = {
     ["amberInclusionSize", "amberInclusionSize", "Inclusion size", .5, 1.55, .01, amberInclusionDefaults.size, percent],
     ["amberInclusionDepth", "amberInclusionDepth", "Inclusion depth", 0, 1, .01, amberInclusionDefaults.depth, percent],
   ],
+  rubyOptics: [
+    ["rubyTransparency", "rubyTransparency", "Transparency", 0, 1, .01, 0, percent],
+  ],
   backgroundEffects: [
     ["dim", "wallpaperDim", "Background dimming", 0, 70, 1, 24, (value) => `${value}%`],
     ["bloom", "wallpaperBloom", "Background bloom", 0, 1, .01, 0, percent],
@@ -57,6 +74,7 @@ const defaults = {
   wallpaperKind: "lines", videoSrc: "", material: "liquid", opalMode: "automatic", mineralProfile: "jade",
   ...Object.fromEntries(checks.map((key) => [key, true])),
   ...Object.fromEntries(Object.values(ranges).flat().map(([key, , , , , , initial]) => [key, initial])),
+  gemstones: gemstoneDefaults,
 };
 const presets = [
   ["Clear Glass", { tint: 16, glassFrost: 0, dispersion: .16 }],
@@ -82,7 +100,25 @@ function normalize(stored = {}) {
   if (["liquid", "opal", "mineral"].includes(stored.material)) settings.material = stored.material;
   if (["automatic", "day", "night"].includes(stored.opalMode)) settings.opalMode = stored.opalMode;
   if (mineralByKey.has(stored.mineralProfile)) settings.mineralProfile = stored.mineralProfile;
+  settings.gemstones = Object.fromEntries(Object.entries(gemstoneDefaults).map(([profile, initial]) => {
+    const values = { ...initial };
+    for (const [key, , , min, max] of gemstoneRanges) {
+      const value = stored.gemstones?.[profile]?.[key];
+      if (Number.isFinite(value)) values[key] = Math.min(max, Math.max(min, value));
+    }
+    return [profile, values];
+  }));
   return settings;
+}
+
+function gemstoneProfile(settings) {
+  if (!settings.glassEnabled) return null;
+  if (settings.material === "opal") {
+    return settings.opalMode === "night" || settings.opalMode === "automatic" && automaticNight.matches
+      ? "black-opal" : "milky-opal";
+  }
+  return settings.material === "mineral" && Object.hasOwn(gemstoneDefaults, settings.mineralProfile)
+    ? settings.mineralProfile : null;
 }
 
 function readStorage(key) {
@@ -198,6 +234,15 @@ function renderSettings() {
   byId("opalSettings").hidden = material !== "opal";
   byId("mineralSettings").hidden = material !== "mineral";
   byId("amberOptics").hidden = settings.mineralProfile !== "amber";
+  byId("rubyOptics").hidden = settings.mineralProfile !== "ruby";
+  const gemstone = settings.gemstones[gemstoneProfile(settings)];
+  byId("gemstoneOptics").hidden = !gemstone;
+  if (gemstone) {
+    for (const [key, id, , , , , , format] of gemstoneRanges) {
+      byId(id).value = gemstone[key];
+      byId(`${id}Value`).value = format(gemstone[key]);
+    }
+  }
   for (const [key, id, , , , , , format] of Object.values(ranges).flat()) {
     byId(id).value = settings[key];
     byId(`${id}Value`).value = format(settings[key]);
@@ -217,7 +262,7 @@ function edit(key, value) {
 }
 
 function addRanges() {
-  for (const [group, controls] of Object.entries(ranges)) {
+  for (const [group, controls] of Object.entries({ ...ranges, gemstoneOptics: gemstoneRanges })) {
     for (const [key, id, label, min, max, step] of controls) {
       const title = document.createElement("label");
       title.className = "appearance-range-label";
@@ -230,7 +275,18 @@ function addRanges() {
       title.append(caption, value);
       const input = document.createElement("input");
       Object.assign(input, { id, type: "range", min, max, step, className: "appearance-range" });
-      input.addEventListener("input", () => edit(key, input.valueAsNumber));
+      input.addEventListener("input", () => {
+        if (group !== "gemstoneOptics") {
+          edit(key, input.valueAsNumber);
+          return;
+        }
+        const { current } = appearance;
+        const profile = gemstoneProfile(current);
+        if (profile) edit("gemstones", {
+          ...current.gemstones,
+          [profile]: { ...current.gemstones[profile], [key]: input.valueAsNumber },
+        });
+      });
       byId(group).append(title, input);
     }
   }
@@ -301,8 +357,16 @@ byId("mineralProfile").replaceChildren(...minerals.map(({ key, name, variant }) 
 glassTypeInputs.forEach((input) => input.addEventListener("change", () => edit("material", input.value)));
 byId("opalMode").addEventListener("change", ({ target }) => edit("opalMode", target.value));
 byId("mineralProfile").addEventListener("change", ({ target }) => edit("mineralProfile", target.value));
+automaticNight.addEventListener("change", () => {
+  if (appearance.current.material === "opal" && appearance.current.opalMode === "automatic") renderSettings();
+});
 byId("resetOpal").addEventListener("click", () => {
   for (const [key] of ranges.opalOptics) appearance.current[key] = defaults[key];
+  appearance.current.gemstones = {
+    ...appearance.current.gemstones,
+    "milky-opal": gemstoneDefaults["milky-opal"],
+    "black-opal": gemstoneDefaults["black-opal"],
+  };
   edit("opalMode", defaults.opalMode);
 });
 for (const key of checks) byId(key).addEventListener("change", (event) => edit(key, event.target.checked));

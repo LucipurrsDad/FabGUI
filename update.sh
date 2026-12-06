@@ -32,6 +32,12 @@ if [[ ! -f "$SOURCE_DIR/server.py" || ! -d "$SOURCE_DIR/static" ]]; then
   echo "Error: downloaded archive did not contain FabGUI server.py and static/." >&2
   exit 1
 fi
+for asset in mineralGL/mineral.glsl mineralGL/profiles.js opalGL/opal.glsl service-worker.js; do
+  if [[ ! -s "$SOURCE_DIR/static/$asset" ]]; then
+    echo "Error: downloaded archive is missing static/$asset." >&2
+    exit 1
+  fi
+done
 
 mkdir -p "$INSTALL_DIR"
 if [[ -f "$INSTALL_DIR/static/backgrounds/user-video.mp4" && ! -e "$INSTALL_DIR/user-video.mp4" ]]; then

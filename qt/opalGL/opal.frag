@@ -16,6 +16,8 @@ layout(std140, binding = 0) uniform OpalUniforms {
     vec4 optics;
     vec4 mineral;
     vec4 surface;
+    vec4 gemstone;
+    float viewAngle;
 } u;
 
 vec3 sampleOpalBackdrop(vec2 uv) {
@@ -27,6 +29,7 @@ vec3 sampleOpalBackdrop(vec2 uv) {
 void main() {
     vec2 local = qt_TexCoord0 * u.paneSize;
     vec4 color = shadeOpal(local, u.paneSize * .5, u.radius, u.backdropOrigin + local,
-        u.backdropSize, OpalMaterial(u.tintAndNight, u.optics, u.mineral, u.surface));
+        u.backdropSize, OpalMaterial(u.tintAndNight, u.optics, u.mineral, u.surface),
+        u.gemstone, u.viewAngle);
     fragColor = vec4(color.rgb * color.a, color.a) * u.qt_Opacity;
 }

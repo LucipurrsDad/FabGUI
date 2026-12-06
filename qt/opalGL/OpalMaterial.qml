@@ -28,6 +28,11 @@ Item {
     property real surfaceReflectivity: 0.80
     property real edgeThickness: 18
     property real edgeHighlightIntensity: 0.88
+    property real grainSize: 1
+    property real grainSizeRandomness: 0
+    property real iridescence: .35
+    property real inclusions: 0
+    property real viewAngle: 0
 
     readonly property bool available: backdrop !== null && backdropSize.width > 0
         && backdropSize.height > 0 && GraphicsInfo.api !== GraphicsInfo.Software
@@ -72,5 +77,8 @@ Item {
                                                material.mineralScale, material.mineralComplexity)
         property vector4d surface: Qt.vector4d(material.internalParallax, material.surfaceReflectivity,
                                                material.edgeThickness, material.edgeHighlightIntensity)
+        property vector4d gemstone: Qt.vector4d(material.grainSize, material.grainSizeRandomness,
+                                                 material.iridescence, material.inclusions)
+        property real viewAngle: material.viewAngle
     }
 }

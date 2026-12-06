@@ -226,6 +226,7 @@ uniform vec4 uTintAndNight;
 uniform vec4 uOptics;
 uniform vec4 uMineral;
 uniform vec4 uSurface;
+uniform vec4 uGemstone;
 out vec4 color;
 
 vec3 sampleOpalBackdrop(vec2 uv) {
@@ -236,7 +237,7 @@ ${source}
 
 void main() {
   color = shadeOpal(point + halfBox, halfBox, radius, screen, uSize,
-    OpalMaterial(uTintAndNight, uOptics, uMineral, uSurface));
+    OpalMaterial(uTintAndNight, uOptics, uMineral, uSurface), uGemstone, 0.);
   if (color.a <= 0.) discard;
 }`;
 }
@@ -252,6 +253,8 @@ uniform vec2 uSize;
 uniform sampler2D uBackdrop;
 uniform int uProfile;
 uniform vec3 uAmberSettings;
+uniform vec4 uGemstone;
+uniform float uTransparency;
 out vec4 color;
 
 vec3 sampleMineralBackdrop(vec2 uv) {
@@ -261,9 +264,15 @@ vec3 sampleMineralBackdrop(vec2 uv) {
 ${source}
 
 void main() {
-  color = shadeMineral(point + halfBox, halfBox, radius, screen, uSize, uProfile, 1., 0., uAmberSettings);
+  color = shadeMineral(point + halfBox, halfBox, radius, screen, uSize, uProfile, 1., 0.,
+    uAmberSettings, uGemstone, uTransparency);
   if (color.a <= 0.) discard;
 }`;
+}
+
+function setGemstone(gl, uniform, settings) {
+  const { grainSize = 1, grainSizeRandomness = 0, iridescence = 0, inclusions = 0 } = settings ?? {};
+  gl.uniform4f(uniform, grainSize, grainSizeRandomness, iridescence, inclusions);
 }
 
 export class LiquidGlass {
@@ -293,11 +302,11 @@ export class LiquidGlass {
   }
 
   prepareOpal(source) {
-    this.opal = program(this.gl, opalFragment(source), "Size Backdrop TintAndNight Optics Mineral Surface");
+    this.opal = program(this.gl, opalFragment(source), "Size Backdrop TintAndNight Optics Mineral Surface Gemstone");
   }
 
   prepareMineral(source) {
-    this.mineral = program(this.gl, mineralFragment(source), "Size Backdrop Profile AmberSettings");
+    this.mineral = program(this.gl, mineralFragment(source), "Size Backdrop Profile AmberSettings Gemstone Transparency");
   }
 
   resize(width, height, dpr) {
@@ -394,9 +403,17 @@ export class LiquidGlass {
       gl.uniform4f(u.Optics, settings.opalDensity, 1.45, settings.opalRefraction, settings.opalScattering);
       gl.uniform4f(u.Mineral, settings.opalDepth, settings.opalSpectrum, settings.opalScale, .78);
       gl.uniform4f(u.Surface, .80, .80, 18, .88);
+      const milky = settings.gemstones["milky-opal"];
+      const black = settings.gemstones["black-opal"];
+      setGemstone(gl, u.Gemstone, Object.fromEntries(Object.keys(milky).map((key) =>
+        [key, milky[key] + night * (black[key] - milky[key])])));
     } else if (effect) {
       const u = this.use(effect);
       gl.uniform1i(u.Profile, mineralByKey.get(settings.mineralProfile)?.id ?? 0);
+      if (settings.mineralProfile === "sapphire" || settings.mineralProfile === "ruby") {
+        setGemstone(gl, u.Gemstone, settings.gemstones[settings.mineralProfile]);
+        gl.uniform1f(u.Transparency, settings.rubyTransparency);
+      }
       if (settings.mineralProfile === "amber") {
         gl.uniform3f(u.AmberSettings,
           settings.amberInclusionDensity ?? amberInclusionDefaults.density,

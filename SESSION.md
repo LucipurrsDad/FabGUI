@@ -2,6 +2,20 @@
 
 ## Current build stage
 
+The gemstone update adds RubyGL and four independent, persistent controls for
+RubyGL, SapphireGL, Milky Opal, and Black Opal. The existing source installer
+and public `main` updater carry the revised shaders and PWA navigation worker.
+
+## Gemstone verification
+
+- Brave/ANGLE on an RX 9070 XT rendered all four materials at default and
+  combined minimum and maximum settings. Each slider independently changed
+  pixels; returning to defaults reproduced identical pixels.
+- Verified Ruby transparency, preset save and restore, an older Amber preset,
+  the Agate palette, Milky/Black foreground polarity, reload, scrolling, and
+  resizing on the app served by the loopback backend with a fixture library.
+- Captured RubyGL and Milky Opal in the Glass tab.
+
 The combined library from the v0.2.2 preview is on `main` and in the
 installed app at <http://127.0.0.1:8000>. The separate preview checkout is
 `~/projects/FabGUI-v0.2.2-preview`.
