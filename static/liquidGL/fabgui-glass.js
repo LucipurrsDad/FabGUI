@@ -281,7 +281,7 @@ void main() {
 }`;
 }
 
-function slimeFragment(source) {
+function animatedFragment(source, uniforms, helpers, shade) {
   return `#version 300 es
 precision highp float;
 in vec2 screen;
@@ -291,24 +291,24 @@ flat in float radius;
 flat in float seed;
 uniform vec2 uSize;
 uniform sampler2D uBackdrop;
-uniform vec2 uTime;
 uniform vec4 uOptics;
-uniform vec4 uLayers;
-uniform float uGlow;
-uniform vec3 uEyeHost;
-uniform vec4 uLeftEye;
-uniform vec4 uRightEye;
-uniform vec4 uEyeShape;
+${uniforms}
 out vec4 color;
 
 ${source}
 
-vec4 shadeHostedEye(vec2 local, float eyeRadius, vec4 pose, vec2 shape, float aa) {
-  vec2 center = uEyeHost.xy + pose.xy * uEyeHost.z;
-  float margin = 1.24 * eyeRadius * shape.y;
-  center.y = clamp(center.y, margin, 2. * halfBox.y - margin);
-  return slimeEye(local, center, eyeRadius, pose, shape, aa);
+vec4 compositeAnimated(vec3 rgb, float opacity, vec2 bend) {
+  // Refraction replaces only the visible backdrop contribution. At zero
+  // strength, use normal alpha compositing with no backdrop texture read.
+  if (uOptics.y > 0. && uOptics.x > 0.) {
+    vec2 uv = (screen + bend) / uSize;
+    vec3 background = texture(uBackdrop, vec2(uv.x, 1. - uv.y)).rgb;
+    return vec4(mix(background, rgb, opacity), 1.);
+  }
+  return vec4(rgb, opacity);
 }
+
+${helpers}
 
 void main() {
   vec2 q = abs(point) - halfBox + radius;
@@ -321,17 +321,30 @@ void main() {
     : (q.x > q.y ? vec2(1., 0.) : vec2(0., 1.));
   normal *= mix(vec2(-1.), vec2(1.), step(vec2(0.), point));
   vec2 local = point + halfBox;
+  color = ${shade};
+  color.a *= mask;
+}`;
+}
+
+function slimeFragment(source) {
+  return animatedFragment(source, `
+uniform vec2 uTime;
+uniform vec4 uLayers;
+uniform float uGlow;
+uniform vec3 uEyeHost;
+uniform vec4 uLeftEye;
+uniform vec4 uRightEye;
+uniform vec4 uEyeShape;`, `
+vec4 shadeHostedEye(vec2 local, float eyeRadius, vec4 pose, vec2 shape, float aa) {
+  vec2 center = uEyeHost.xy + pose.xy * uEyeHost.z;
+  float margin = 1.24 * eyeRadius * shape.y;
+  center.y = clamp(center.y, margin, 2. * halfBox.y - margin);
+  return slimeEye(local, center, eyeRadius, pose, shape, aa);
+}
+
+vec4 shadeAnimatedSlime(vec2 local, vec2 normal, float distance, float aa) {
   SlimeSurface surface = shadeSlime(local, halfBox * 2., normal, distance, aa, seed, uTime, uOptics, uLayers, uGlow);
-  vec3 rgb = surface.gel;
-  float opacity = surface.opacity;
-  // Refraction replaces only the visible backdrop contribution. At zero
-  // strength, use normal alpha compositing with no backdrop texture read.
-  if (uOptics.y > 0. && uOptics.x > 0.) {
-    vec2 uv = (screen + surface.bend) / uSize;
-    vec3 background = texture(uBackdrop, vec2(uv.x, 1. - uv.y)).rgb;
-    rgb = mix(background, rgb, opacity);
-    opacity = 1.;
-  }
+  vec4 gel = compositeAnimated(surface.gel, surface.opacity, surface.bend);
   if (uEyeHost.z > 0.) {
     float eyeRadius = uEyeHost.z;
     vec4 rightPose = uRightEye * vec4(1.087, 1., 1., 1.);
@@ -339,12 +352,45 @@ void main() {
     vec4 right = shadeHostedEye(local, eyeRadius * .92, rightPose, uEyeShape.zw, aa);
     float leftAlpha = left.a * (1. - right.a);
     vec4 eye = vec4(left.rgb * leftAlpha + right.rgb * right.a, leftAlpha + right.a);
-    float baseOpacity = opacity * (1. - eye.a);
-    opacity = eye.a + baseOpacity;
-    rgb = (eye.rgb + rgb * baseOpacity) / max(.0001, opacity);
+    float baseOpacity = gel.a * (1. - eye.a);
+    gel.a = eye.a + baseOpacity;
+    gel.rgb = (eye.rgb + gel.rgb * baseOpacity) / max(.0001, gel.a);
   }
-  color = vec4(rgb, mask * opacity);
-}`;
+  return gel;
+}`, "shadeAnimatedSlime(local, normal, distance, aa)");
+}
+
+function riptideFragment(source) {
+  return animatedFragment(source, `
+uniform vec3 uTime;
+uniform vec3 uFinish;
+uniform vec4 uWaves;
+uniform vec2 uWind;
+uniform vec2 uCaustic;
+uniform vec2 uFoam;
+uniform vec4 uSky;
+uniform vec2 uPlankton;
+uniform float uWildlifeDensity;
+uniform bool uWildlifeHost;`, `
+vec4 shadeAnimatedOcean(vec2 local, vec2 normal, float distance, float aa) {
+  OceanSettings settings = OceanSettings(uOptics, uFinish, uWaves, uWind, uCaustic,
+    uFoam, uSky, uPlankton, uWildlifeHost ? uWildlifeDensity : 0.);
+  OceanSurface surface = shadeRiptide(local, halfBox * 2., normal, distance, aa, seed, uTime, settings);
+  return compositeAnimated(surface.water, surface.opacity, surface.bend);
+}`, "shadeAnimatedOcean(local, normal, distance, aa)");
+}
+
+function oceanLightning(time, frequency) {
+  if (frequency <= 0) return 0;
+  // One pulse in each long slot, with margins that keep adjacent pulses apart.
+  const period = 54 - 36 * frequency;
+  const slot = Math.floor(time / period);
+  const hash = Math.sin(slot * 125.53 + 16.31) * 43758.5453;
+  const delay = period * (.22 + .54 * (hash - Math.floor(hash)));
+  const age = time - slot * period - delay;
+  if (age < 0 || age > 1.8) return 0;
+  const fade = Math.min(1, age / .24, (1.8 - age) / .6);
+  return fade * fade * (3 - 2 * fade) * Math.exp(-Math.max(0, age - .24) * 2.8);
 }
 
 function setGemstone(gl, uniform, settings) {
@@ -391,6 +437,10 @@ export class LiquidGlass {
 
   prepareSlime(source) {
     this.slime = program(this.gl, slimeFragment(source), "Size Backdrop Time Optics Layers Glow EyeHost LeftEye RightEye EyeShape");
+  }
+
+  prepareRiptide(source) {
+    this.riptide = program(this.gl, riptideFragment(source), "Size Backdrop Time Optics Finish Waves Wind Caustic Foam Sky Plankton WildlifeDensity WildlifeHost");
   }
 
   resize(width, height, dpr) {
@@ -467,7 +517,7 @@ export class LiquidGlass {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  paint(settings, boxes, overlays, time, night = 0, slimeFrame) {
+  paint(settings, boxes, overlays, time, night = 0, animation) {
     const { gl, canvas, output, width, height } = this;
     const w = output.canvas.width;
     const h = output.canvas.height;
@@ -475,6 +525,7 @@ export class LiquidGlass {
     const material = materialRenderer(settings);
     const effect = material === "liquid" ? this.glass : this[material];
     const slime = effect && material === "slime";
+    const riptide = effect && material === "riptide";
     if (effect === this.glass) {
       const u = this.use(effect);
       for (const [uniform, key] of Object.entries(GLASS_UNIFORMS)) gl.uniform1f(u[uniform], settings[key]);
@@ -495,16 +546,31 @@ export class LiquidGlass {
         [key, milky[key] + night * (black[key] - milky[key])])));
     } else if (slime) {
       const u = this.use(effect);
-      gl.uniform2f(u.Time, slimeFrame.time, slimeFrame.flow);
+      gl.uniform2f(u.Time, animation.time, animation.flow);
       gl.uniform4f(u.Optics, settings.slimeTransparency, settings.slimeRefraction, settings.slimeSwirl, settings.slimeViscosity);
       gl.uniform4f(u.Layers, settings.slimeDrips, settings.slimeBubbles, settings.slimeBubbleSize, settings.slimeBubbleRandomness);
       gl.uniform1f(u.Glow, settings.slimeGlow);
-      if (slimeFrame.eyes) {
-        const [left, right] = slimeFrame.eyes;
+      if (animation.eyes) {
+        const [left, right] = animation.eyes;
         gl.uniform4f(u.LeftEye, ...left.position, ...left.gaze);
         gl.uniform4f(u.RightEye, ...right.position, ...right.gaze);
         gl.uniform4f(u.EyeShape, left.open, left.stretch, right.open, right.stretch);
       }
+    } else if (riptide) {
+      const u = this.use(effect);
+      const radians = Math.PI / 180;
+      const flash = settings.oceanLightning && animation.moving
+        ? oceanLightning(animation.phases[0], settings.oceanLightningFrequency) * settings.oceanLightningIntensity : 0;
+      gl.uniform3fv(u.Time, animation.phases);
+      gl.uniform4f(u.Optics, settings.oceanTransparency, settings.oceanRefraction, settings.oceanDepth, settings.oceanClarity);
+      gl.uniform3f(u.Finish, settings.oceanColor, settings.oceanReflection, settings.oceanRoughness);
+      gl.uniform4f(u.Waves, settings.oceanWaveHeight, settings.oceanWaveScale, settings.oceanSteepness, settings.oceanTurbulence);
+      gl.uniform2f(u.Wind, settings.oceanCurrentDirection * radians, settings.oceanRipples);
+      gl.uniform2f(u.Caustic, settings.oceanCaustics, settings.oceanCausticScale);
+      gl.uniform2f(u.Foam, settings.oceanFoamDensity, settings.oceanFoamIntensity);
+      gl.uniform4f(u.Sky, settings.oceanSunlight, settings.oceanMoonlight, settings.oceanLightDirection * radians, flash);
+      gl.uniform2f(u.Plankton, settings.oceanBioluminescence ? settings.oceanPlanktonDensity : 0, settings.oceanPlanktonGlow);
+      gl.uniform1f(u.WildlifeDensity, settings.oceanWildlifeDensity);
     } else if (effect) {
       const u = this.use(effect);
       gl.uniform1i(u.Profile, mineralByKey.get(settings.mineralProfile)?.id ?? 0);
@@ -519,7 +585,7 @@ export class LiquidGlass {
           settings.amberInclusionDepth ?? amberInclusionDefaults.depth);
       }
     }
-    for (const { box, context, crop, eyeHost } of overlays) {
+    for (const { box, context, crop, eyeHost, wildlifeHost } of overlays) {
       const [x, y, cropWidth, cropHeight] = crop;
       // Shift the viewport into a tightly sized output. Transfer ownership
       // of its GPU bitmap to the DOM without reading the canvas back to JS.
@@ -528,6 +594,7 @@ export class LiquidGlass {
       gl.viewport(-x, y + cropHeight - h, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT);
       if (slime) gl.uniform3fv(effect.uniforms.EyeHost, eyeHost ?? [0, 0, 0]);
+      if (riptide) gl.uniform1i(effect.uniforms.WildlifeHost, Number(Boolean(wildlifeHost)));
       this.draw([box]);
       context.transferFromImageBitmap(canvas.transferToImageBitmap());
     }
@@ -539,6 +606,7 @@ export class LiquidGlass {
     if (effect) {
       gl.useProgram(effect.handle);
       if (slime) gl.uniform3f(effect.uniforms.EyeHost, 0, 0, 0);
+      if (riptide) gl.uniform1i(effect.uniforms.WildlifeHost, 0);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
       this.draw(boxes);

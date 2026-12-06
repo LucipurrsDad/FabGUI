@@ -1,4 +1,4 @@
-// Crystal IDs match mineral.glsl; SlimeGL uses its own material shader.
+// Crystal IDs match mineral.glsl; animated profiles have their own shaders.
 export const minerals = [
   { key: "jade", name: "JadeGL", variant: "Milky Jade", light: true },
   { key: "patina", name: "PatinaGL", variant: "Living Copper", light: false },
@@ -10,6 +10,7 @@ export const minerals = [
   { key: "agate", name: "AgateGL", variant: "Banded Mineral", light: true },
   { key: "ruby", name: "RubyGL", variant: "Crystalline Ruby", light: false },
   { key: "slime", name: "SlimeGL", variant: "Living Ectoplasm", light: false, renderer: "slime" },
+  { key: "riptide", name: "RiptideGL", variant: "Living Ocean", light: false, renderer: "riptide" },
 ].map((profile, id) => ({ ...profile, id }));
 
 export const mineralByKey = new Map(minerals.map(profile => [profile.key, profile]));

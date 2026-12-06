@@ -65,6 +65,7 @@
             <p id="opalUnavailable" class="appearance-hint" role="status" hidden>OpalGL could not load its refraction shader. Standard surfaces are shown.</p>
             <p id="mineralUnavailable" class="appearance-hint" role="status" hidden>MineralGL could not load its refraction shader. Standard surfaces are shown.</p>
             <p id="slimeUnavailable" class="appearance-hint" role="status" hidden>SlimeGL could not load its material shader. Standard surfaces are shown.</p>
+            <p id="riptideUnavailable" class="appearance-hint" role="status" hidden>RiptideGL could not load its material shader. Standard surfaces are shown.</p>
             <div class="appearance-tabs" role="tablist" aria-label="Appearance sections">
               <button id="backgroundTab" type="button" role="tab" aria-selected="true" aria-controls="backgroundSection">Background</button>
               <button id="glassTab" type="button" role="tab" aria-selected="false" aria-controls="glassSection" tabindex="-1">Glass</button>
@@ -147,6 +148,38 @@
                     <option value="native">Native refresh</option>
                   </select>
                   <p class="appearance-hint">Slime Motion at 0% holds the current swirls. Turn off Animate SlimeGL to freeze drips, bubbles and eyes too.</p>
+                </div>
+                <div id="riptideSettings" hidden>
+                  <details class="appearance-material-group" open>
+                    <summary>Water Optics</summary>
+                    <div id="oceanOptics"></div>
+                  </details>
+                  <details class="appearance-material-group">
+                    <summary>Wave Behavior</summary>
+                    <div id="oceanWaves"></div>
+                    <label class="appearance-check"><input id="riptideAnimated" type="checkbox" checked> Animate RiptideGL</label>
+                    <label class="appearance-range-label" for="riptideRate">Animation update rate</label>
+                    <select id="riptideRate" class="input">
+                      <option value="15">15 Hz — Low power</option>
+                      <option value="30" selected>30 Hz — Balanced</option>
+                      <option value="60">60 Hz — Smooth</option>
+                      <option value="native">Native refresh</option>
+                    </select>
+                  </details>
+                  <details class="appearance-material-group">
+                    <summary>Underwater Effects</summary>
+                    <div id="oceanUnderwater"></div>
+                    <label class="appearance-check"><input id="oceanWildlife" type="checkbox" checked> Wildlife</label>
+                    <fieldset class="appearance-material-fields" id="oceanWildlifeSettings" aria-label="Wildlife settings"></fieldset>
+                    <label class="appearance-check"><input id="oceanBioluminescence" type="checkbox"> Bioluminescence</label>
+                    <fieldset class="appearance-material-fields" id="oceanPlankton" aria-label="Bioluminescence settings"></fieldset>
+                  </details>
+                  <details class="appearance-material-group">
+                    <summary>Environmental Effects</summary>
+                    <div id="oceanEnvironment"></div>
+                    <label class="appearance-check"><input id="oceanLightning" type="checkbox"> Lightning</label>
+                    <fieldset class="appearance-material-fields" id="oceanLightningSettings" aria-label="Lightning settings"></fieldset>
+                  </details>
                 </div>
               </div>
               <div id="gemstoneOptics" hidden></div>

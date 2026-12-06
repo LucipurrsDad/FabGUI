@@ -5,6 +5,18 @@ import { slimeEyePose } from "../mineralGL/slime-eyes.js";
 const LINE_COLORS = ["#6e9cc8", "#a484c6", "#68c4ae", "#ca9c76", "#aeaed0", "#76bae4", "#d490b0", "#84d09c"];
 const FRAME_INTERVAL = 1000 / 30;
 const BACKDROP_EFFECTS = ["dim", "bloom", "aurora", "particles", "grain", "vignette", "effectsMotion"];
+const ANIMATIONS = {
+  slime: {
+    speeds: (s, stats) => [
+      s.slimeMotion > 0 || s.slimeDrips > 0 || s.slimeBubbles > 0 ? 1 : 0,
+      s.slimeMotion,
+      s.slimeEyes && stats.eyeHosts > 0 ? s.slimeEyeActivity * 2 : 0,
+    ],
+  },
+  riptide: {
+    speeds: (s) => [s.oceanMotion, s.oceanMotion * s.oceanCausticMotion, s.oceanMotion * s.oceanCurrentSpeed],
+  },
+};
 
 // Retain the original line wallpaper paths and timing. Rasterize only the
 // art into a small reusable texture; glass never snapshots the page DOM.
@@ -84,9 +96,10 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
   const eyePanelNav = eyePanel.querySelector("nav");
   const eyePanelActions = eyePanel.querySelector(".header-actions");
   const plates = new Map();
-  const stats = { frames: 0, backdropFrames: 0, uploads: 0, cards: 0, overlays: 0, slimeFrames: 0, eyeHosts: 0 };
-  const slimeClock = { time: 0, flow: 0, eyes: 0, last: null, due: 0 };
-  let hasSlimeSurfaces = false;
+  const stats = { frames: 0, backdropFrames: 0, uploads: 0, cards: 0, overlays: 0,
+    slimeFrames: 0, riptideFrames: 0, eyeHosts: 0, wildlifeHosts: 0 };
+  const clocks = Object.fromEntries(Object.keys(ANIMATIONS).map((name) => [name, { phases: [0, 0, 0], last: null, due: 0 }]));
+  let visibleAnimation;
   let eyeHost;
   let pointer;
   let renderer;
@@ -109,6 +122,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     opal: { url: new URL("../opalGL/opal.glsl", import.meta.url), prepare: "prepareOpal" },
     mineral: { url: new URL("../mineralGL/mineral.glsl", import.meta.url), prepare: "prepareMineral" },
     slime: { url: new URL("../mineralGL/slime.glsl", import.meta.url), prepare: "prepareSlime" },
+    riptide: { url: new URL("../mineralGL/riptide.glsl", import.meta.url), prepare: "prepareRiptide" },
   };
   let night = null;
   let transition;
@@ -236,16 +250,19 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     return previous !== night;
   }
 
-  function advanceSlime(now, interval) {
-    const elapsed = slimeClock.last === null ? 0 : Math.min(now - slimeClock.last, Math.max(50, interval * 2)) / 1000;
-    slimeClock.last = now;
+  function advanceAnimation(now, interval, clock, speeds) {
+    const elapsed = clock.last === null ? 0 : Math.min(now - clock.last, Math.max(50, interval * 2)) / 1000;
+    clock.last = now;
     // Keep the cadence on irregular displays without queuing missed frames.
-    const remaining = Math.max(0, now - slimeClock.due) % (interval || 1);
-    slimeClock.due = now + interval - (elapsed ? remaining : 0);
-    slimeClock.time += elapsed;
-    slimeClock.flow += elapsed * settings.slimeMotion;
-    slimeClock.eyes += elapsed * settings.slimeEyeActivity * 2;
-    stats.slimeFrames++;
+    const remaining = Math.max(0, now - clock.due) % (interval || 1);
+    clock.due = now + interval - (elapsed ? remaining : 0);
+    speeds.forEach((speed, i) => { clock.phases[i] += elapsed * speed; });
+  }
+
+  function suspendAnimation(clock) {
+    if (!clock) return;
+    clock.last = null;
+    clock.due = 0;
   }
 
   function positionEyes(box) {
@@ -268,7 +285,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
   }
 
   function renderSlime(eyesBox) {
-    const { time, flow, eyes } = slimeClock;
+    const [time, flow, eyes] = clocks.slime.phases;
     if (!eyesBox || !settings.slimeEyes) return { time, flow };
     let look;
     if (settings.slimeCursor && pointer) {
@@ -304,21 +321,27 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     const animate = animateBackdrop || animateCaustics;
     const tick = animate && now - lastTick >= FRAME_INTERVAL - 1;
     const slime = material === "slime";
-    const slimeInterval = settings.slimeRate === "native" ? 0 : 1000 / settings.slimeRate;
-    const slimeAnimated = slime && hasSlimeSurfaces && settings.slimeAnimated && !reducedMotion.matches
-      && (settings.slimeMotion > 0 || settings.slimeDrips > 0 || settings.slimeBubbles > 0
-        || settings.slimeEyes && settings.slimeEyeActivity > 0 && stats.eyeHosts > 0);
-    const slimeTick = slimeAnimated && now >= slimeClock.due - .8;
-    if (slimeTick) advanceSlime(now, slimeInterval);
-    if (!slimeAnimated) slimeClock.last = null;
+    const riptide = material === "riptide";
+    const clock = clocks[material];
+    const rate = settings[`${material}Rate`];
+    const interval = !rate || rate === "native" ? 0 : 1000 / rate;
+    const speeds = ANIMATIONS[material]?.speeds(settings, stats);
+    const animationEnabled = clock && settings[`${material}Animated`] && !reducedMotion.matches && speeds.some(Boolean);
+    const animateMaterial = animationEnabled && visibleAnimation === material;
+    const materialTick = animateMaterial && now >= clock.due - .8;
+    if (materialTick) {
+      advanceAnimation(now, interval, clock, speeds);
+      stats[`${material}Frames`]++;
+    }
+    if (!animateMaterial) suspendAnimation(clock);
     const nextVideoFrame = videoDirty && now - lastVideoUpload >= FRAME_INTERVAL - 1;
-    if (animate || slimeAnimated || videoDirty && !nextVideoFrame) schedule();
-    if (!needsPaint && !tick && !nextVideoFrame && !opalChanged && !slimeTick) return;
+    if (animate || animateMaterial || videoDirty && !nextVideoFrame) schedule();
+    if (!needsPaint && !tick && !nextVideoFrame && !opalChanged && !materialTick) return;
     needsPaint = false;
     const stageRect = stage.getBoundingClientRect();
     const { width, height, left, top } = stageRect;
     if (!width || !height || getComputedStyle(stage).visibility === "hidden") {
-      hasSlimeSurfaces = false;
+      visibleAnimation = undefined;
       return;
     }
     const resized = renderer.resize(width, height, devicePixelRatio);
@@ -359,6 +382,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     let cardCount = 0;
     let shownOverlays = 0;
     let eyesBox;
+    let wildlifeHost = false;
     if (material !== "standard") {
       if (layoutDirty) {
         cards = Array.from(grid.querySelectorAll(".asset-card"), (card) => bounds(card, scrollX, scrollY, cardSeed(card)));
@@ -379,7 +403,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
         const box = bounds(element, -left, -top, index + 17);
         if (visible(box, width, height) && getComputedStyle(element).visibility === "visible") boxes.push(box);
       }
-      if (platesDirty || compose || opalChanged || animateCaustics && tick || slimeTick) plateRevision++;
+      if (platesDirty || compose || opalChanged || animateCaustics && tick || materialTick) plateRevision++;
       for (const [index, element] of floating.entries()) {
         if (element.classList.contains("appearance-popover") && !menu.open) continue;
         const box = bounds(element, -left, -top, index + 101);
@@ -388,22 +412,28 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
           eyesBox = box;
           if (!eyeHost || resized) eyeHost = positionEyes(box);
         }
+        const hostsWildlife = riptide && element === eyePanel && settings.oceanWildlife && settings.oceanWildlifeDensity > 0;
+        wildlifeHost ||= hostsWildlife;
         shownOverlays++;
         const plate = overlay(element, box);
         if (plate) {
           if (element === eyePanel && eyesBox) plate.eyeHost = eyeHost;
+          if (hostsWildlife) plate.wildlifeHost = true;
           overlays.push(plate);
         }
       }
     }
-    renderer.paint(settings, boxes, overlays, motion ? time : 0, night ?? 0, slime ? renderSlime(eyesBox) : undefined);
-    if (slime && !hasSlimeSurfaces && (boxes.length || shownOverlays)) schedule();
-    hasSlimeSurfaces = slime && Boolean(boxes.length || shownOverlays);
+    const animation = slime ? renderSlime(eyesBox) : riptide ? { phases: clock.phases, moving: animationEnabled } : undefined;
+    renderer.paint(settings, boxes, overlays, motion ? time : 0, night ?? 0, animation);
+    const nextVisible = clock && (boxes.length || shownOverlays) ? material : undefined;
+    if (nextVisible && (nextVisible !== visibleAnimation || Boolean(eyesBox) !== Boolean(stats.eyeHosts))) schedule();
+    visibleAnimation = nextVisible;
     root.classList.toggle("glass-ready", material !== "standard");
     const light = material === "opal" && night < .5
       || material === "mineral" && mineralByKey.get(settings.mineralProfile)?.light;
     root.classList.toggle("light-optics", Boolean(light));
-    Object.assign(stats, { frames: stats.frames + 1, cards: cardCount, overlays: shownOverlays, eyeHosts: Number(Boolean(eyesBox)) });
+    Object.assign(stats, { frames: stats.frames + 1, cards: cardCount, overlays: shownOverlays,
+      eyeHosts: Number(Boolean(eyesBox)), wildlifeHosts: Number(wildlifeHost) });
     mediaSource = source;
     mediaDirty = backdropDirty = platesDirty = false;
     lastParallax = parallax;
@@ -413,7 +443,8 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     renderer = null;
-    slimeClock.last = null;
+    Object.values(clocks).forEach(suspendAnimation);
+    visibleAnimation = undefined;
     root.classList.remove("backdrop-ready", "glass-ready", "light-optics");
     onFailure(error);
   }
@@ -461,7 +492,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     if (settings?.material === "opal" && settings.opalMode === "automatic") invalidate();
   });
   document.addEventListener("visibilitychange", () => {
-    slimeClock.last = null;
+    Object.values(clocks).forEach(suspendAnimation);
     if (document.hidden && frame) {
       cancelAnimationFrame(frame);
       frame = 0;
@@ -499,9 +530,10 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
         shader.failed = false;
         onShaderFailure(selected, null);
       }
-      if (selected !== previous || next.slimeRate !== settings?.slimeRate || next.slimeAnimated !== settings?.slimeAnimated) {
-        slimeClock.last = null;
-        slimeClock.due = 0;
+      if (selected !== previous || next[`${selected}Rate`] !== settings?.[`${selected}Rate`]
+        || next[`${selected}Animated`] !== settings?.[`${selected}Animated`]) {
+        suspendAnimation(clocks[previous]);
+        suspendAnimation(clocks[selected]);
       }
       if (!next.slimeCursor || selected !== "slime") pointer = undefined;
       settings = { ...next };

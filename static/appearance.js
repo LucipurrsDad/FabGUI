@@ -1,5 +1,6 @@
 import { createGlassScene } from "./liquidGL/glass-scene.js";
 import { minerals, mineralByKey, materialRenderer, amberInclusionDefaults } from "./mineralGL/profiles.js";
+import { riptideRanges, riptideChecks, riptidePresets } from "./mineralGL/riptide-settings.js";
 
 const STORAGE_KEY = "fabgui.appearance.v4";
 const WALLPAPERS = {
@@ -67,6 +68,7 @@ const ranges = {
     ["slimeGlow", "slimeGlow", "Glow", 0, 1, .01, .57, percent],
     ["slimeEyeActivity", "slimeEyeActivity", "Eye Activity", 0, 1, .01, .52, percent],
   ],
+  ...riptideRanges,
   backgroundEffects: [
     ["dim", "wallpaperDim", "Background dimming", 0, 70, 1, 24, (value) => `${value}%`],
     ["bloom", "wallpaperBloom", "Background bloom", 0, 1, .01, 0, percent],
@@ -83,13 +85,20 @@ const ranges = {
   ],
 };
 const slimeChecks = { slimeAnimated: true, slimeEyes: true, slimeCursor: false };
-const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop", "glassEnabled", ...Object.keys(slimeChecks)];
-const slimeRates = ["15", "30", "60", "native"];
+const materialControls = {
+  slime: { ranges: ranges.slimeOptics, checks: slimeChecks },
+  riptide: { ranges: Object.values(riptideRanges).flat(), checks: riptideChecks },
+};
+const animatedProfiles = Object.keys(materialControls);
+const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop", "glassEnabled",
+  ...Object.keys(slimeChecks), ...Object.keys(riptideChecks)];
+const animationRates = ["15", "30", "60", "native"];
 const defaults = {
   wallpaperKind: "lines", videoSrc: "", material: "liquid", opalMode: "automatic", mineralProfile: "jade",
   ...Object.fromEntries(checks.map((key) => [key, true])),
   ...slimeChecks,
-  slimeRate: "30",
+  ...riptideChecks,
+  ...Object.fromEntries(animatedProfiles.map((profile) => [`${profile}Rate`, "30"])),
   ...Object.fromEntries(Object.values(ranges).flat().map(([key, , , , , , initial]) => [key, initial])),
   gemstones: gemstoneDefaults,
 };
@@ -105,6 +114,7 @@ const presets = [
     slimeViscosity: .94, slimeDrips: .28, slimeBubbles: .34, slimeGlow: .38, slimeEyeActivity: .19, slimeRate: "15" }],
   ["Extremely Suspicious Slime", { mineralProfile: "slime", slimeTransparency: .25, slimeMotion: .42,
     slimeViscosity: .83, slimeEyeActivity: .94, slimeCursor: true }],
+  ...riptidePresets,
 ];
 const $ = (selector) => document.querySelector(selector);
 const byId = (id) => document.getElementById(id);
@@ -125,7 +135,10 @@ function normalize(stored = {}) {
   if (["liquid", "opal", "mineral"].includes(stored.material)) settings.material = stored.material;
   if (["automatic", "day", "night"].includes(stored.opalMode)) settings.opalMode = stored.opalMode;
   if (mineralByKey.has(stored.mineralProfile)) settings.mineralProfile = stored.mineralProfile;
-  if (slimeRates.includes(stored.slimeRate)) settings.slimeRate = stored.slimeRate;
+  for (const profile of animatedProfiles) {
+    const key = `${profile}Rate`;
+    if (animationRates.includes(stored[key])) settings[key] = stored[key];
+  }
   settings.gemstones = Object.fromEntries(Object.entries(gemstoneDefaults).map(([profile, initial]) => {
     const values = { ...initial };
     for (const [key, , , min, max] of gemstoneRanges) {
@@ -262,10 +275,15 @@ function renderSettings() {
   byId("mineralSettings").hidden = material !== "mineral";
   byId("amberOptics").hidden = settings.mineralProfile !== "amber";
   byId("rubyOptics").hidden = settings.mineralProfile !== "ruby";
-  byId("slimeSettings").hidden = renderer !== "slime";
-  byId("slimeRate").value = settings.slimeRate;
+  for (const profile of animatedProfiles) {
+    byId(`${profile}Settings`).hidden = renderer !== profile;
+    byId(`${profile}Rate`).value = settings[`${profile}Rate`];
+  }
   byId("slimeCursor").disabled = !settings.slimeEyes;
   byId("slimeEyeActivity").disabled = !settings.slimeEyes;
+  byId("oceanWildlifeSettings").disabled = !settings.oceanWildlife;
+  byId("oceanPlankton").disabled = !settings.oceanBioluminescence;
+  byId("oceanLightningSettings").disabled = !settings.oceanLightning;
   const gemstone = settings.gemstones[gemstoneProfile(settings)];
   byId("gemstoneOptics").hidden = !gemstone;
   if (gemstone) {
@@ -388,7 +406,10 @@ byId("mineralProfile").replaceChildren(...minerals.map(({ key, name, variant }) 
 glassTypeInputs.forEach((input) => input.addEventListener("change", () => edit("material", input.value)));
 byId("opalMode").addEventListener("change", ({ target }) => edit("opalMode", target.value));
 byId("mineralProfile").addEventListener("change", ({ target }) => edit("mineralProfile", target.value));
-byId("slimeRate").addEventListener("change", ({ target }) => edit("slimeRate", target.value));
+for (const profile of animatedProfiles) {
+  const key = `${profile}Rate`;
+  byId(key).addEventListener("change", ({ target }) => edit(key, target.value));
+}
 automaticNight.addEventListener("change", () => {
   if (appearance.current.material === "opal" && appearance.current.opalMode === "automatic") renderSettings();
 });
@@ -424,11 +445,12 @@ picker.addEventListener("change", () => {
     restoreSettings(appearance.custom[index].settings);
   } else {
     const preset = presets[index][1];
-    const slime = preset.mineralProfile === "slime";
-    const controls = slime ? ranges.slimeOptics : [...ranges.glassOptics, ...ranges.backgroundEffects];
+    const profile = preset.mineralProfile;
+    const animated = materialControls[profile];
+    const controls = animated?.ranges ?? [...ranges.glassOptics, ...ranges.backgroundEffects];
     const visualDefaults = Object.fromEntries(controls.map(([key]) => [key, defaults[key]]));
-    if (slime) Object.assign(visualDefaults, slimeChecks, { slimeRate: defaults.slimeRate });
-    restoreSettings({ ...appearance.current, ...visualDefaults, ...preset, material: slime ? "mineral" : "liquid", glassEnabled: true });
+    if (animated) Object.assign(visualDefaults, animated.checks, { [`${profile}Rate`]: defaults[`${profile}Rate`] });
+    restoreSettings({ ...appearance.current, ...visualDefaults, ...preset, material: animated ? "mineral" : "liquid", glassEnabled: true });
   }
 });
 byId("saveAppearancePreset").addEventListener("submit", (event) => {

@@ -2,6 +2,24 @@
 
 ## Current build stage
 
+RiptideGL is FabGUI profile 10 with five ocean presets, tunable waves and
+optics, underwater effects, and weather. It shares SlimeGL's frame scheduling
+and optical compositor. The README links the five stills and labeled motion
+reel. KDE integration awaits visual approval in FabGUI.
+
+## RiptideGL verification
+
+- Brave/ANGLE on the RX 9070 XT compiled and ran RiptideGL and SlimeGL.
+  Offline validation passed for both WebGL wrappers and the portable
+  RiptideGL core compiled to SPIR-V.
+- Verified independent optical controls and caustic/current phases, a single
+  wildlife host, hidden and reduced-motion suspension, frozen rendering,
+  preset reload, all existing profiles, scrolling and resizing, and fixture
+  library refresh, sorting, filtering, and download controls.
+- Captured all five presets in FabGUI using a fixture library.
+
+## SlimeGL release
+
 SlimeGL is implemented in the FabGUI Mineral picker as profile 9. It shares
 the browser renderer and preserves existing profiles and presets. The header
 hosts the only eye pair; refraction defaults to off and animation to 30 Hz.
@@ -222,8 +240,8 @@ Newest obtained sorting. The installed app uses its own FabCLI v0.2.2 binary.
 
 ## Next steps
 
-- Review SlimeGL in FabGUI with the published updater. Consider a Qt/KDE port
-  only after the FabGUI look and motion have been approved.
+- Review RiptideGL in FabGUI with the published updater. Consider a Qt/KDE
+  port only after the FabGUI look and motion have been approved.
 - Verify a fresh manual Epic sign-in from the regular app.
 - Review the experimental material on other GPUs and against real compositor
   textures before considering a Plasma integration.

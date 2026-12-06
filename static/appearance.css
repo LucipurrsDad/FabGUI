@@ -19,7 +19,8 @@ body { min-height: 100vh; position: relative; isolation: isolate; }
 [data-material="standard"] #glassUnavailable,
 :root:not([data-material="opal"]) #opalUnavailable,
 :root:not([data-material="mineral"]) #mineralUnavailable,
-:root:not([data-material="slime"]) #slimeUnavailable { display: none; }
+:root:not([data-material="slime"]) #slimeUnavailable,
+:root:not([data-material="riptide"]) #riptideUnavailable { display: none; }
 
 main { position: relative; z-index: 100; }
 header.top { isolation: isolate; background: #242830; border-bottom: 1px solid var(--border); }
@@ -53,6 +54,21 @@ header.top { isolation: isolate; background: #242830; border-bottom: 1px solid v
   --panel-2: rgba(13, 29, 15, .86);
 }
 .glass-ready[data-material="slime"] .brand em { color: #dbffa4; }
+.glass-ready[data-material="riptide"] :is(.btn, .input, .appearance-tabs, .appearance-kind label) {
+  --panel-2: rgba(4, 20, 37, .86);
+}
+.glass-ready[data-material="riptide"] .brand em { color: #b3f7ff; }
+.appearance-material-group {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: rgba(4, 19, 34, .48);
+}
+.appearance-material-group summary { cursor: pointer; font-weight: 650; }
+.appearance-material-group[open] summary { margin-bottom: 8px; }
+.appearance-material-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.appearance-material-fields[disabled] { opacity: .5; }
 .light-optics :is(#filterPanel, .asset-card, .auth-card, :has(> .optical-plate)) {
   --text: #0b1220;
   --muted: #19243a;

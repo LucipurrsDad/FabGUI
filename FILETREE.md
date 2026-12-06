@@ -22,14 +22,21 @@ FabGUI/
 │   │   ├── FabGUIShowcase.qml          Qt Quick window and ten-second playback controls
 │   │   ├── fabgui-showcase.webp        Recorded showcase loop embedded in the README
 │   │   ├── glass-showcase.html         Crystal, Prism and Aurora scene using the app shader
+│   │   ├── riptidegl.mp4               Motion reel of the five RiptideGL presets
 │   │   └── slimegl.mp4                 SlimeGL motion demonstration
 │   ├── screenshots/
 │   │   ├── fabgui-glass-demo.gif        Looping liquid-glass demo for the README
 │   │   ├── fabgui-pre-liquid-glass.png  Screenshot of the original UI
 │   │   ├── gemstones-milky-opal.jpg     Milky Opal and its Glass controls
 │   │   ├── gemstones-ruby.jpg           RubyGL and its Glass controls
+│   │   ├── riptide-glassy-sea.jpg       Glassy Sea in the library
+│   │   ├── riptide-midnight-ocean.jpg   Midnight Ocean in the library
+│   │   ├── riptide-open-ocean.jpg       Open Ocean in the library
+│   │   ├── riptide-raging-riptide.jpg   Raging Riptide in the library
+│   │   ├── riptide-tropical-lagoon.jpg  Tropical Lagoon in the library
 │   │   ├── slimegl-controls.jpg         SlimeGL's Appearance controls
 │   │   └── slimegl-library.jpg          SlimeGL through the FabGUI library
+│   ├── riptidegl.md                    RiptideGL controls, rendering and media
 │   └── slimegl.md                      SlimeGL controls, rendering and performance
 ├── qt/
 │   └── opalGL/
@@ -65,6 +72,8 @@ FabGUI/
     ├── mineralGL/
     │   ├── mineral.glsl                 MineralGL shader shared with the standalone project
     │   ├── profiles.js                  Names and stable profile IDs for the Glass picker
+    │   ├── riptide-settings.js          RiptideGL control ranges, switches, and five presets
+    │   ├── riptide.glsl                 Portable wave, caustic, foam, and wildlife shading
     │   ├── slime-eyes.js                Deterministic gaze, rest, and blink poses for one pair
     │   └── slime.glsl                   Portable procedural flow, drips, bubbles and eye shading
     └── opalGL/
