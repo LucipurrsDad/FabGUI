@@ -119,7 +119,7 @@ fi
 fabcli_dir="$(cd -- "$(dirname -- "$fabcli_path")" && pwd)"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-for asset in mineralGL/mineral.glsl mineralGL/profiles.js opalGL/opal.glsl service-worker.js; do
+for asset in mineralGL/mineral.glsl mineralGL/profiles.js mineralGL/slime.glsl mineralGL/slime-eyes.js opalGL/opal.glsl service-worker.js; do
   if [[ ! -s "$SCRIPT_DIR/static/$asset" ]]; then
     echo "Error: installation source is missing static/$asset." >&2
     exit 1

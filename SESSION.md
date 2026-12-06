@@ -2,6 +2,25 @@
 
 ## Current build stage
 
+SlimeGL is implemented in the FabGUI Mineral picker as profile 9. It shares
+the browser renderer and preserves existing profiles and presets. The header
+hosts the only eye pair; refraction defaults to off and animation to 30 Hz.
+The screenshots and motion demo use a fixture library and are linked from the
+README. Standalone MineralGL, OpalGL, and the local KDE install were not changed.
+
+## SlimeGL verification
+
+- Brave/ANGLE on the RX 9070 XT compiled the shaders and exercised all materials,
+  legacy settings, custom presets, library refresh/sort/filter/download,
+  animation suspension, a single eye host, rounded surfaces, scroll, and resize.
+- At a 4K viewport, SlimeGL with all layers measured 0.32 ms median GPU draw
+  time with refraction off and 0.34 ms at 65%. Maximum settings ran for two
+  minutes without new renderer resources or WebGL errors.
+- GLSL ES compilation and standalone GLSL 450/SPIR-V compilation passed.
+  Captured a 12-second FabGUI demo and two stills.
+
+## Gemstone release
+
 The gemstone update adds RubyGL and four independent, persistent controls for
 RubyGL, SapphireGL, Milky Opal, and Black Opal. The existing source installer
 and public `main` updater carry the revised shaders and PWA navigation worker.
@@ -203,6 +222,8 @@ Newest obtained sorting. The installed app uses its own FabCLI v0.2.2 binary.
 
 ## Next steps
 
+- Review SlimeGL in FabGUI with the published updater. Consider a Qt/KDE port
+  only after the FabGUI look and motion have been approved.
 - Verify a fresh manual Epic sign-in from the regular app.
 - Review the experimental material on other GPUs and against real compositor
   textures before considering a Plasma integration.

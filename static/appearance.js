@@ -1,5 +1,5 @@
 import { createGlassScene } from "./liquidGL/glass-scene.js";
-import { minerals, mineralByKey, amberInclusionDefaults } from "./mineralGL/profiles.js";
+import { minerals, mineralByKey, materialRenderer, amberInclusionDefaults } from "./mineralGL/profiles.js";
 
 const STORAGE_KEY = "fabgui.appearance.v4";
 const WALLPAPERS = {
@@ -54,6 +54,19 @@ const ranges = {
   rubyOptics: [
     ["rubyTransparency", "rubyTransparency", "Transparency", 0, 1, .01, 0, percent],
   ],
+  slimeOptics: [
+    ["slimeTransparency", "slimeTransparency", "Transparency", 0, 1, .01, .30, percent],
+    ["slimeRefraction", "slimeRefraction", "Refraction", 0, 1, .01, 0, percent],
+    ["slimeMotion", "slimeMotion", "Slime Motion", 0, 2, .01, .65, percent],
+    ["slimeSwirl", "slimeSwirl", "Swirl Strength", 0, 1, .01, .63, percent],
+    ["slimeViscosity", "slimeViscosity", "Viscosity", 0, 1, .01, .69, percent],
+    ["slimeDrips", "slimeDrips", "Drips", 0, 1, .01, .55, percent],
+    ["slimeBubbles", "slimeBubbles", "Bubbles", 0, 1, .01, .62, percent],
+    ["slimeBubbleSize", "slimeBubbleSize", "Bubble Size", .5, 1.6, .01, 1, percent],
+    ["slimeBubbleRandomness", "slimeBubbleRandomness", "Bubble Size Randomness", 0, 1, .01, .74, percent],
+    ["slimeGlow", "slimeGlow", "Glow", 0, 1, .01, .57, percent],
+    ["slimeEyeActivity", "slimeEyeActivity", "Eye Activity", 0, 1, .01, .52, percent],
+  ],
   backgroundEffects: [
     ["dim", "wallpaperDim", "Background dimming", 0, 70, 1, 24, (value) => `${value}%`],
     ["bloom", "wallpaperBloom", "Background bloom", 0, 1, .01, 0, percent],
@@ -69,10 +82,14 @@ const ranges = {
     ["videoSpeed", "videoSpeed", "Video speed", .25, 2, .25, 1, (value) => `${value}×`],
   ],
 };
-const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop", "glassEnabled"];
+const slimeChecks = { slimeAnimated: true, slimeEyes: true, slimeCursor: false };
+const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop", "glassEnabled", ...Object.keys(slimeChecks)];
+const slimeRates = ["15", "30", "60", "native"];
 const defaults = {
   wallpaperKind: "lines", videoSrc: "", material: "liquid", opalMode: "automatic", mineralProfile: "jade",
   ...Object.fromEntries(checks.map((key) => [key, true])),
+  ...slimeChecks,
+  slimeRate: "30",
   ...Object.fromEntries(Object.values(ranges).flat().map(([key, , , , , , initial]) => [key, initial])),
   gemstones: gemstoneDefaults,
 };
@@ -80,6 +97,14 @@ const presets = [
   ["Clear Glass", { tint: 16, glassFrost: 0, dispersion: .16 }],
   ["Soft Frost", { tint: 31, glassFrost: 7, specular: .55, refractionStrength: .38 }],
   ["Aurora Glow", { tint: 29, dispersion: .35, colorBleed: .45, bloom: .30, aurora: .75, caustics: .25, vignette: .4 }],
+  ["Classic Ectoplasm", { mineralProfile: "slime" }],
+  ["Radioactive Ooze", { mineralProfile: "slime", slimeTransparency: .22, slimeRefraction: .36, slimeMotion: 1.2,
+    slimeSwirl: .95, slimeViscosity: .48, slimeDrips: .92, slimeBubbles: .96, slimeBubbleSize: 1.23,
+    slimeBubbleRandomness: .9, slimeGlow: 1, slimeEyeActivity: .81 }],
+  ["Lazy Slime", { mineralProfile: "slime", slimeTransparency: .42, slimeMotion: .24, slimeSwirl: .29,
+    slimeViscosity: .94, slimeDrips: .28, slimeBubbles: .34, slimeGlow: .38, slimeEyeActivity: .19, slimeRate: "15" }],
+  ["Extremely Suspicious Slime", { mineralProfile: "slime", slimeTransparency: .25, slimeMotion: .42,
+    slimeViscosity: .83, slimeEyeActivity: .94, slimeCursor: true }],
 ];
 const $ = (selector) => document.querySelector(selector);
 const byId = (id) => document.getElementById(id);
@@ -100,6 +125,7 @@ function normalize(stored = {}) {
   if (["liquid", "opal", "mineral"].includes(stored.material)) settings.material = stored.material;
   if (["automatic", "day", "night"].includes(stored.opalMode)) settings.opalMode = stored.opalMode;
   if (mineralByKey.has(stored.mineralProfile)) settings.mineralProfile = stored.mineralProfile;
+  if (slimeRates.includes(stored.slimeRate)) settings.slimeRate = stored.slimeRate;
   settings.gemstones = Object.fromEntries(Object.entries(gemstoneDefaults).map(([profile, initial]) => {
     const values = { ...initial };
     for (const [key, , , min, max] of gemstoneRanges) {
@@ -225,7 +251,8 @@ function updateWallpaper() {
 function renderSettings() {
   const settings = appearance.current;
   const material = settings.glassEnabled ? settings.material : "standard";
-  document.documentElement.dataset.material = material;
+  const renderer = materialRenderer({ ...settings, material });
+  document.documentElement.dataset.material = renderer;
   byId("glassType").disabled = !settings.glassEnabled;
   glassTypeInputs.forEach((input) => { input.checked = input.value === settings.material; });
   byId("opalMode").value = settings.opalMode;
@@ -235,6 +262,10 @@ function renderSettings() {
   byId("mineralSettings").hidden = material !== "mineral";
   byId("amberOptics").hidden = settings.mineralProfile !== "amber";
   byId("rubyOptics").hidden = settings.mineralProfile !== "ruby";
+  byId("slimeSettings").hidden = renderer !== "slime";
+  byId("slimeRate").value = settings.slimeRate;
+  byId("slimeCursor").disabled = !settings.slimeEyes;
+  byId("slimeEyeActivity").disabled = !settings.slimeEyes;
   const gemstone = settings.gemstones[gemstoneProfile(settings)];
   byId("gemstoneOptics").hidden = !gemstone;
   if (gemstone) {
@@ -357,6 +388,7 @@ byId("mineralProfile").replaceChildren(...minerals.map(({ key, name, variant }) 
 glassTypeInputs.forEach((input) => input.addEventListener("change", () => edit("material", input.value)));
 byId("opalMode").addEventListener("change", ({ target }) => edit("opalMode", target.value));
 byId("mineralProfile").addEventListener("change", ({ target }) => edit("mineralProfile", target.value));
+byId("slimeRate").addEventListener("change", ({ target }) => edit("slimeRate", target.value));
 automaticNight.addEventListener("change", () => {
   if (appearance.current.material === "opal" && appearance.current.opalMode === "automatic") renderSettings();
 });
@@ -391,8 +423,12 @@ picker.addEventListener("change", () => {
   if (type === "custom") {
     restoreSettings(appearance.custom[index].settings);
   } else {
-    const visualDefaults = Object.fromEntries([...ranges.glassOptics, ...ranges.backgroundEffects].map(([key]) => [key, defaults[key]]));
-    restoreSettings({ ...appearance.current, ...visualDefaults, ...presets[index][1], material: "liquid", glassEnabled: true });
+    const preset = presets[index][1];
+    const slime = preset.mineralProfile === "slime";
+    const controls = slime ? ranges.slimeOptics : [...ranges.glassOptics, ...ranges.backgroundEffects];
+    const visualDefaults = Object.fromEntries(controls.map(([key]) => [key, defaults[key]]));
+    if (slime) Object.assign(visualDefaults, slimeChecks, { slimeRate: defaults.slimeRate });
+    restoreSettings({ ...appearance.current, ...visualDefaults, ...preset, material: slime ? "mineral" : "liquid", glassEnabled: true });
   }
 });
 byId("saveAppearancePreset").addEventListener("submit", (event) => {

@@ -21,12 +21,16 @@ FabGUI/
 │   ├── demos/
 │   │   ├── FabGUIShowcase.qml          Qt Quick window and ten-second playback controls
 │   │   ├── fabgui-showcase.webp        Recorded showcase loop embedded in the README
-│   │   └── glass-showcase.html         Crystal, Prism and Aurora scene using the app shader
-│   └── screenshots/
-│       ├── fabgui-glass-demo.gif        Looping liquid-glass demo for the README
-│       ├── fabgui-pre-liquid-glass.png  Screenshot of the original UI
-│       ├── gemstones-milky-opal.jpg     Milky Opal and its Glass controls
-│       └── gemstones-ruby.jpg           RubyGL and its Glass controls
+│   │   ├── glass-showcase.html         Crystal, Prism and Aurora scene using the app shader
+│   │   └── slimegl.mp4                 SlimeGL motion demonstration
+│   ├── screenshots/
+│   │   ├── fabgui-glass-demo.gif        Looping liquid-glass demo for the README
+│   │   ├── fabgui-pre-liquid-glass.png  Screenshot of the original UI
+│   │   ├── gemstones-milky-opal.jpg     Milky Opal and its Glass controls
+│   │   ├── gemstones-ruby.jpg           RubyGL and its Glass controls
+│   │   ├── slimegl-controls.jpg         SlimeGL's Appearance controls
+│   │   └── slimegl-library.jpg          SlimeGL through the FabGUI library
+│   └── slimegl.md                      SlimeGL controls, rendering and performance
 ├── qt/
 │   └── opalGL/
 │       ├── OpalMaterial.qml           Reusable Qt Quick material and appearance transition
@@ -60,7 +64,9 @@ FabGUI/
     │   └── glass-scene.js               Viewport geometry, backdrop, video and invalidation
     ├── mineralGL/
     │   ├── mineral.glsl                 MineralGL shader shared with the standalone project
-    │   └── profiles.js                  Names and stable profile IDs for the Glass picker
+    │   ├── profiles.js                  Names and stable profile IDs for the Glass picker
+    │   ├── slime-eyes.js                Deterministic gaze, rest, and blink poses for one pair
+    │   └── slime.glsl                   Portable procedural flow, drips, bubbles and eye shading
     └── opalGL/
         └── opal.glsl                    Shared OpalGL refraction, scattering and spectral shader
 ```

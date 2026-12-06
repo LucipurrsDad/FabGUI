@@ -64,6 +64,7 @@
             <p id="glassUnavailable" class="appearance-hint" role="status">Optical rendering requires WebGL 2 and offscreen canvas compositing. Check the browser’s graphics settings.</p>
             <p id="opalUnavailable" class="appearance-hint" role="status" hidden>OpalGL could not load its refraction shader. Standard surfaces are shown.</p>
             <p id="mineralUnavailable" class="appearance-hint" role="status" hidden>MineralGL could not load its refraction shader. Standard surfaces are shown.</p>
+            <p id="slimeUnavailable" class="appearance-hint" role="status" hidden>SlimeGL could not load its material shader. Standard surfaces are shown.</p>
             <div class="appearance-tabs" role="tablist" aria-label="Appearance sections">
               <button id="backgroundTab" type="button" role="tab" aria-selected="true" aria-controls="backgroundSection">Background</button>
               <button id="glassTab" type="button" role="tab" aria-selected="false" aria-controls="glassSection" tabindex="-1">Glass</button>
@@ -131,6 +132,22 @@
                 <select id="mineralProfile" class="input"></select>
                 <div id="amberOptics" hidden></div>
                 <div id="rubyOptics" hidden></div>
+                <div id="slimeSettings" hidden>
+                  <div id="slimeOptics"></div>
+                  <div class="appearance-actions">
+                    <label class="appearance-check"><input id="slimeEyes" type="checkbox" checked> Living Eyes</label>
+                    <label class="appearance-check"><input id="slimeCursor" type="checkbox"> Cursor Awareness</label>
+                    <label class="appearance-check"><input id="slimeAnimated" type="checkbox" checked> Animate SlimeGL</label>
+                  </div>
+                  <label class="appearance-range-label" for="slimeRate">Animation update rate</label>
+                  <select id="slimeRate" class="input">
+                    <option value="15">15 Hz — Low power</option>
+                    <option value="30" selected>30 Hz — Balanced</option>
+                    <option value="60">60 Hz — Smooth</option>
+                    <option value="native">Native refresh</option>
+                  </select>
+                  <p class="appearance-hint">Slime Motion at 0% holds the current swirls. Turn off Animate SlimeGL to freeze drips, bubbles and eyes too.</p>
+                </div>
               </div>
               <div id="gemstoneOptics" hidden></div>
             </div>

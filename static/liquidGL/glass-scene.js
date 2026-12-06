@@ -1,5 +1,6 @@
 import { LiquidGlass } from "./fabgui-glass.js";
-import { mineralByKey } from "../mineralGL/profiles.js";
+import { mineralByKey, materialRenderer } from "../mineralGL/profiles.js";
+import { slimeEyePose } from "../mineralGL/slime-eyes.js";
 
 const LINE_COLORS = ["#6e9cc8", "#a484c6", "#68c4ae", "#ca9c76", "#aeaed0", "#76bae4", "#d490b0", "#84d09c"];
 const FRAME_INTERVAL = 1000 / 30;
@@ -54,10 +55,18 @@ function visible(box, width, height) {
   return w > 0 && h > 0 && x < width && y < height && x + w > 0 && y + h > 0;
 }
 
-function bounds(element, offsetX, offsetY) {
+function bounds(element, offsetX, offsetY, seed) {
   const { left, top, width, height } = element.getBoundingClientRect();
   const radius = parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0;
-  return [left + offsetX, top + offsetY, width, height, Math.min(radius, width / 2, height / 2)];
+  return [left + offsetX, top + offsetY, width, height, Math.min(radius, width / 2, height / 2), seed];
+}
+
+function cardSeed(card) {
+  let hash = 2166136261;
+  for (const char of card.dataset.uid ?? card.dataset.title ?? "") {
+    hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
+  }
+  return (hash >>> 0) % 65521;
 }
 
 export function createGlassScene({ canvas, image, video, grid, paths, onFailure, onShaderFailure }) {
@@ -70,8 +79,16 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
   const makeLines = lineWallpaper(paths);
   const regular = [...document.querySelectorAll("#filterPanel, .auth-card")];
   const floating = [...document.querySelectorAll("header.top, .save-location, .appearance-popover, #downloadsPanel, .modal-card, #toast")];
+  const eyePanel = document.querySelector("header.top");
+  const eyePanelBrand = eyePanel.querySelector(".brand");
+  const eyePanelNav = eyePanel.querySelector("nav");
+  const eyePanelActions = eyePanel.querySelector(".header-actions");
   const plates = new Map();
-  const stats = { frames: 0, backdropFrames: 0, uploads: 0, cards: 0, overlays: 0 };
+  const stats = { frames: 0, backdropFrames: 0, uploads: 0, cards: 0, overlays: 0, slimeFrames: 0, eyeHosts: 0 };
+  const slimeClock = { time: 0, flow: 0, eyes: 0, last: null, due: 0 };
+  let hasSlimeSurfaces = false;
+  let eyeHost;
+  let pointer;
   let renderer;
   let frame = 0;
   let settings;
@@ -91,6 +108,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
   const shaders = {
     opal: { url: new URL("../opalGL/opal.glsl", import.meta.url), prepare: "prepareOpal" },
     mineral: { url: new URL("../mineralGL/mineral.glsl", import.meta.url), prepare: "prepareMineral" },
+    slime: { url: new URL("../mineralGL/slime.glsl", import.meta.url), prepare: "prepareSlime" },
   };
   let night = null;
   let transition;
@@ -108,6 +126,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
 
   function layoutChanged() {
     layoutDirty = true;
+    eyeHost = undefined;
     invalidate();
   }
 
@@ -217,6 +236,49 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     return previous !== night;
   }
 
+  function advanceSlime(now, interval) {
+    const elapsed = slimeClock.last === null ? 0 : Math.min(now - slimeClock.last, Math.max(50, interval * 2)) / 1000;
+    slimeClock.last = now;
+    // Keep the cadence on irregular displays without queuing missed frames.
+    const remaining = Math.max(0, now - slimeClock.due) % (interval || 1);
+    slimeClock.due = now + interval - (elapsed ? remaining : 0);
+    slimeClock.time += elapsed;
+    slimeClock.flow += elapsed * settings.slimeMotion;
+    slimeClock.eyes += elapsed * settings.slimeEyeActivity * 2;
+    stats.slimeFrames++;
+  }
+
+  function positionEyes(box) {
+    const [, , width, height] = box;
+    const nav = eyePanelNav.getBoundingClientRect();
+    const actions = eyePanelActions.getBoundingClientRect();
+    const panel = eyePanel.getBoundingClientRect();
+    const label = document.createRange();
+    label.selectNodeContents(eyePanelBrand);
+    const brand = label.getBoundingClientRect();
+    const sameRow = Math.abs(nav.top - actions.top) < 12;
+    const rightGap = actions.left - nav.right;
+    const gapLeft = sameRow && rightGap >= 118 ? nav.right : brand.right;
+    const gapRight = sameRow && rightGap < 118 ? nav.left : actions.left;
+    const gap = gapRight - gapLeft;
+    const roomy = gap >= 118;
+    const radius = Math.min(24, height * .32, width / 11, roomy ? gap / 7 : 16);
+    return [roomy ? (gapLeft + gapRight) * .5 - panel.left : width * .53,
+      Math.min(height - radius * 1.25, Math.max(radius * 1.25, brand.top + brand.height * .5 - panel.top)), radius];
+  }
+
+  function renderSlime(eyesBox) {
+    const { time, flow, eyes } = slimeClock;
+    if (!eyesBox || !settings.slimeEyes) return { time, flow };
+    let look;
+    if (settings.slimeCursor && pointer) {
+      const delta = [pointer[0] - eyesBox[0] - eyeHost[0], pointer[1] - eyesBox[1] - eyeHost[1]];
+      const scale = Math.max(48, Math.hypot(...delta));
+      look = delta.map((value) => value / scale);
+    }
+    return { time, flow, eyes: slimeEyePose(eyes, settings.slimeEyeActivity, look) };
+  }
+
   function render(now) {
     frame = 0;
     if (!renderer || !settings || document.hidden) return;
@@ -229,9 +291,10 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
   }
 
   function renderScene(now) {
-    const shader = shaders[settings.material];
-    if (shader) prepareShader(settings.material, shader);
-    const material = shader && !renderer[settings.material] ? "standard" : settings.material;
+    const selected = materialRenderer(settings);
+    const shader = shaders[selected];
+    if (shader) prepareShader(selected, shader);
+    const material = shader && !renderer[selected] ? "standard" : selected;
     const opalChanged = updateNight(now, material);
     const motion = settings.effectsMotion && !reducedMotion.matches;
     const useLines = settings.wallpaperKind === "lines" || (settings.wallpaperKind === "video" && !settings.videoSrc);
@@ -240,13 +303,24 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     const animateCaustics = material === "liquid" && motion && settings.caustics > 0;
     const animate = animateBackdrop || animateCaustics;
     const tick = animate && now - lastTick >= FRAME_INTERVAL - 1;
+    const slime = material === "slime";
+    const slimeInterval = settings.slimeRate === "native" ? 0 : 1000 / settings.slimeRate;
+    const slimeAnimated = slime && hasSlimeSurfaces && settings.slimeAnimated && !reducedMotion.matches
+      && (settings.slimeMotion > 0 || settings.slimeDrips > 0 || settings.slimeBubbles > 0
+        || settings.slimeEyes && settings.slimeEyeActivity > 0 && stats.eyeHosts > 0);
+    const slimeTick = slimeAnimated && now >= slimeClock.due - .8;
+    if (slimeTick) advanceSlime(now, slimeInterval);
+    if (!slimeAnimated) slimeClock.last = null;
     const nextVideoFrame = videoDirty && now - lastVideoUpload >= FRAME_INTERVAL - 1;
-    if (animate || videoDirty && !nextVideoFrame) schedule();
-    if (!needsPaint && !tick && !nextVideoFrame && !opalChanged) return;
+    if (animate || slimeAnimated || videoDirty && !nextVideoFrame) schedule();
+    if (!needsPaint && !tick && !nextVideoFrame && !opalChanged && !slimeTick) return;
     needsPaint = false;
     const stageRect = stage.getBoundingClientRect();
     const { width, height, left, top } = stageRect;
-    if (!width || !height) return;
+    if (!width || !height || getComputedStyle(stage).visibility === "hidden") {
+      hasSlimeSurfaces = false;
+      return;
+    }
     const resized = renderer.resize(width, height, devicePixelRatio);
     if (tick) lastTick = now;
     const time = Number.isFinite(lastTick) ? lastTick / 1000 : 0;
@@ -284,40 +358,52 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     const overlays = [];
     let cardCount = 0;
     let shownOverlays = 0;
+    let eyesBox;
     if (material !== "standard") {
       if (layoutDirty) {
-        cards = Array.from(grid.querySelectorAll(".asset-card"), (card) => bounds(card, scrollX, scrollY));
+        cards = Array.from(grid.querySelectorAll(".asset-card"), (card) => bounds(card, scrollX, scrollY, cardSeed(card)));
         layoutDirty = false;
       }
       // Geometry is cached in document space. Cull after converting to viewport
       // space, including half-visible rows, irrespective of scroll speed or IO.
-      for (const [x, y, w, h, radius] of cards) {
-        const box = [x - scrollX - left, y - scrollY - top, w, h, radius];
-        if (visible(box, width, height)) {
-          boxes.push(box);
-          cardCount++;
+      if (getComputedStyle(grid).visibility === "visible") {
+        for (const [x, y, w, h, radius, seed] of cards) {
+          const box = [x - scrollX - left, y - scrollY - top, w, h, radius, seed];
+          if (visible(box, width, height)) {
+            boxes.push(box);
+            cardCount++;
+          }
         }
       }
-      for (const element of regular) {
-        const box = bounds(element, -left, -top);
-        if (visible(box, width, height)) boxes.push(box);
+      for (const [index, element] of regular.entries()) {
+        const box = bounds(element, -left, -top, index + 17);
+        if (visible(box, width, height) && getComputedStyle(element).visibility === "visible") boxes.push(box);
       }
-      if (platesDirty || compose || opalChanged || animateCaustics && tick) plateRevision++;
-      for (const element of floating) {
+      if (platesDirty || compose || opalChanged || animateCaustics && tick || slimeTick) plateRevision++;
+      for (const [index, element] of floating.entries()) {
         if (element.classList.contains("appearance-popover") && !menu.open) continue;
-        const box = bounds(element, -left, -top);
+        const box = bounds(element, -left, -top, index + 101);
         if (!visible(box, width, height) || getComputedStyle(element).visibility !== "visible") continue;
+        if (slime && element === eyePanel && settings.slimeEyes) {
+          eyesBox = box;
+          if (!eyeHost || resized) eyeHost = positionEyes(box);
+        }
         shownOverlays++;
         const plate = overlay(element, box);
-        if (plate) overlays.push(plate);
+        if (plate) {
+          if (element === eyePanel && eyesBox) plate.eyeHost = eyeHost;
+          overlays.push(plate);
+        }
       }
     }
-    renderer.paint(settings, boxes, overlays, motion ? time : 0, night ?? 0);
+    renderer.paint(settings, boxes, overlays, motion ? time : 0, night ?? 0, slime ? renderSlime(eyesBox) : undefined);
+    if (slime && !hasSlimeSurfaces && (boxes.length || shownOverlays)) schedule();
+    hasSlimeSurfaces = slime && Boolean(boxes.length || shownOverlays);
     root.classList.toggle("glass-ready", material !== "standard");
     const light = material === "opal" && night < .5
       || material === "mineral" && mineralByKey.get(settings.mineralProfile)?.light;
     root.classList.toggle("light-optics", Boolean(light));
-    Object.assign(stats, { frames: stats.frames + 1, cards: cardCount, overlays: shownOverlays });
+    Object.assign(stats, { frames: stats.frames + 1, cards: cardCount, overlays: shownOverlays, eyeHosts: Number(Boolean(eyesBox)) });
     mediaSource = source;
     mediaDirty = backdropDirty = platesDirty = false;
     lastParallax = parallax;
@@ -327,6 +413,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     renderer = null;
+    slimeClock.last = null;
     root.classList.remove("backdrop-ready", "glass-ready", "light-optics");
     onFailure(error);
   }
@@ -347,7 +434,9 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
   }
 
   const observeSize = new ResizeObserver(layoutChanged);
-  for (const element of [stage, grid, document.querySelector("main"), ...regular, ...floating]) observeSize.observe(element);
+  for (const element of [stage, grid, document.querySelector("main"), eyePanelNav, eyePanelActions, ...regular, ...floating]) {
+    observeSize.observe(element);
+  }
   const observeVisibility = new MutationObserver(invalidate);
   for (const element of [document.body, menu, ...document.querySelectorAll(".modal"), ...floating]) {
     observeVisibility.observe(element, { attributes: true, attributeFilter: ["class", "open"] });
@@ -361,6 +450,10 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
 
   window.addEventListener("fabgui:results-rendered", layoutChanged);
   window.addEventListener("scroll", invalidate, { passive: true });
+  window.addEventListener("pointermove", (event) => {
+    if (settings?.slimeCursor && materialRenderer(settings) === "slime") pointer = [event.clientX, event.clientY];
+  }, { passive: true });
+  root.addEventListener("pointerleave", () => { pointer = undefined; });
   window.addEventListener("resize", layoutChanged);
   window.visualViewport?.addEventListener("resize", layoutChanged);
   reducedMotion.addEventListener("change", mediaChanged);
@@ -368,6 +461,11 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     if (settings?.material === "opal" && settings.opalMode === "automatic") invalidate();
   });
   document.addEventListener("visibilitychange", () => {
+    slimeClock.last = null;
+    if (document.hidden && frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    }
     if (document.hidden && mediaFrame) {
       video.cancelVideoFrameCallback(mediaFrame);
       mediaFrame = 0;
@@ -394,11 +492,18 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
       const redrawMedia = !settings || next.wallpaperKind !== settings.wallpaperKind
         || next.videoSrc !== settings.videoSrc || next.wallpaperEnabled !== settings.wallpaperEnabled;
       const redrawBackdrop = !settings || BACKDROP_EFFECTS.some((key) => next[key] !== settings[key]);
-      const shader = shaders[next.material];
-      if (shader?.failed && next.material !== settings?.material) {
+      const selected = materialRenderer(next);
+      const previous = settings && materialRenderer(settings);
+      const shader = shaders[selected];
+      if (shader?.failed && selected !== previous) {
         shader.failed = false;
-        onShaderFailure(next.material, null);
+        onShaderFailure(selected, null);
       }
+      if (selected !== previous || next.slimeRate !== settings?.slimeRate || next.slimeAnimated !== settings?.slimeAnimated) {
+        slimeClock.last = null;
+        slimeClock.due = 0;
+      }
+      if (!next.slimeCursor || selected !== "slime") pointer = undefined;
       settings = { ...next };
       if (redrawMedia) mediaChanged();
       if (redrawBackdrop) backdropDirty = true;

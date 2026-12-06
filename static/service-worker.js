@@ -1,6 +1,6 @@
 // Chromium install support. Requests and job progress stay on the network;
 // there is no Cache Storage and private API requests are never intercepted.
-// Apply the gemstone shell revision on the next navigation without waiting
+// Apply the SlimeGL shell revision on the next navigation without waiting
 // for every installed FabGUI window to close.
 self.addEventListener("install", (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));

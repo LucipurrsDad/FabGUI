@@ -1,21 +1,24 @@
 // Optical profile and dispersion adapted from liquidGL by NaughtyDuk (MIT).
-import { mineralByKey, amberInclusionDefaults } from "../mineralGL/profiles.js";
+import { mineralByKey, materialRenderer, amberInclusionDefaults } from "../mineralGL/profiles.js";
 
 const VERTEX = `#version 300 es
 precision highp float;
 layout(location=0) in vec4 aRect;
 layout(location=1) in float aRadius;
+layout(location=2) in float aSeed;
 uniform vec2 uSize;
 out vec2 screen;
 out vec2 point;
 flat out vec2 halfBox;
 flat out float radius;
+flat out float seed;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
   screen = aRect.xy + corner * aRect.zw;
   halfBox = aRect.zw * .5;
   point = (corner - .5) * aRect.zw;
   radius = aRadius;
+  seed = aSeed;
   gl_Position = vec4(screen / uSize * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
 }`;
 
@@ -178,18 +181,26 @@ void main() {
 }`;
 
 function program(gl, fragment, uniforms) {
-  const stages = [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]].map(([type, source]) => {
-    const shader = gl.createShader(type);
-    gl.shaderSource(shader, source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
-    return shader;
-  });
   const handle = gl.createProgram();
-  for (const shader of stages) gl.attachShader(handle, shader);
-  gl.linkProgram(handle);
-  for (const shader of stages) gl.deleteShader(shader);
-  if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(handle));
+  const stages = [];
+  try {
+    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment]]) {
+      const shader = gl.createShader(type);
+      stages.push(shader);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader));
+      gl.attachShader(handle, shader);
+    }
+    gl.linkProgram(handle);
+    if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(handle));
+    for (const shader of stages) gl.detachShader(handle, shader);
+  } catch (error) {
+    gl.deleteProgram(handle);
+    throw error;
+  } finally {
+    for (const shader of stages) gl.deleteShader(shader);
+  }
   return {
     handle,
     uniforms: Object.fromEntries(uniforms.split(" ").map((name) => [name, gl.getUniformLocation(handle, `u${name}`)])),
@@ -270,6 +281,72 @@ void main() {
 }`;
 }
 
+function slimeFragment(source) {
+  return `#version 300 es
+precision highp float;
+in vec2 screen;
+in vec2 point;
+flat in vec2 halfBox;
+flat in float radius;
+flat in float seed;
+uniform vec2 uSize;
+uniform sampler2D uBackdrop;
+uniform vec2 uTime;
+uniform vec4 uOptics;
+uniform vec4 uLayers;
+uniform float uGlow;
+uniform vec3 uEyeHost;
+uniform vec4 uLeftEye;
+uniform vec4 uRightEye;
+uniform vec4 uEyeShape;
+out vec4 color;
+
+${source}
+
+vec4 shadeHostedEye(vec2 local, float eyeRadius, vec4 pose, vec2 shape, float aa) {
+  vec2 center = uEyeHost.xy + pose.xy * uEyeHost.z;
+  float margin = 1.24 * eyeRadius * shape.y;
+  center.y = clamp(center.y, margin, 2. * halfBox.y - margin);
+  return slimeEye(local, center, eyeRadius, pose, shape, aa);
+}
+
+void main() {
+  vec2 q = abs(point) - halfBox + radius;
+  vec2 corner = max(q, 0.);
+  float distance = length(corner) + min(max(q.x, q.y), 0.) - radius;
+  float aa = max(fwidth(distance) * .65, .35);
+  float mask = 1. - smoothstep(-aa, aa, distance);
+  if (mask <= 0.) discard;
+  vec2 normal = dot(corner, corner) > .00001 ? normalize(corner)
+    : (q.x > q.y ? vec2(1., 0.) : vec2(0., 1.));
+  normal *= mix(vec2(-1.), vec2(1.), step(vec2(0.), point));
+  vec2 local = point + halfBox;
+  SlimeSurface surface = shadeSlime(local, halfBox * 2., normal, distance, aa, seed, uTime, uOptics, uLayers, uGlow);
+  vec3 rgb = surface.gel;
+  float opacity = surface.opacity;
+  // Refraction replaces only the visible backdrop contribution. At zero
+  // strength, use normal alpha compositing with no backdrop texture read.
+  if (uOptics.y > 0. && uOptics.x > 0.) {
+    vec2 uv = (screen + surface.bend) / uSize;
+    vec3 background = texture(uBackdrop, vec2(uv.x, 1. - uv.y)).rgb;
+    rgb = mix(background, rgb, opacity);
+    opacity = 1.;
+  }
+  if (uEyeHost.z > 0.) {
+    float eyeRadius = uEyeHost.z;
+    vec4 rightPose = uRightEye * vec4(1.087, 1., 1., 1.);
+    vec4 left = shadeHostedEye(local, eyeRadius, uLeftEye, uEyeShape.xy, aa);
+    vec4 right = shadeHostedEye(local, eyeRadius * .92, rightPose, uEyeShape.zw, aa);
+    float leftAlpha = left.a * (1. - right.a);
+    vec4 eye = vec4(left.rgb * leftAlpha + right.rgb * right.a, leftAlpha + right.a);
+    float baseOpacity = opacity * (1. - eye.a);
+    opacity = eye.a + baseOpacity;
+    rgb = (eye.rgb + rgb * baseOpacity) / max(.0001, opacity);
+  }
+  color = vec4(rgb, mask * opacity);
+}`;
+}
+
 function setGemstone(gl, uniform, settings) {
   const { grainSize = 1, grainSizeRandomness = 0, iridescence = 0, inclusions = 0 } = settings ?? {};
   gl.uniform4f(uniform, grainSize, grainSizeRandomness, iridescence, inclusions);
@@ -295,10 +372,13 @@ export class LiquidGlass {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
     gl.enableVertexAttribArray(0);
     gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 20, 0);
-    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 20, 16);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(1, 1, gl.FLOAT, false, 24, 16);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, 24, 20);
     gl.vertexAttribDivisor(0, 1);
     gl.vertexAttribDivisor(1, 1);
+    gl.vertexAttribDivisor(2, 1);
   }
 
   prepareOpal(source) {
@@ -307,6 +387,10 @@ export class LiquidGlass {
 
   prepareMineral(source) {
     this.mineral = program(this.gl, mineralFragment(source), "Size Backdrop Profile AmberSettings Gemstone Transparency");
+  }
+
+  prepareSlime(source) {
+    this.slime = program(this.gl, slimeFragment(source), "Size Backdrop Time Optics Layers Glow EyeHost LeftEye RightEye EyeShape");
   }
 
   resize(width, height, dpr) {
@@ -356,7 +440,9 @@ export class LiquidGlass {
   draw(boxes) {
     if (!boxes.length) return;
     const { gl } = this;
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(boxes.flat()), gl.STREAM_DRAW);
+    const instances = new Float32Array(boxes.length * 6);
+    boxes.forEach((box, index) => instances.set(box, index * 6));
+    gl.bufferData(gl.ARRAY_BUFFER, instances, gl.STREAM_DRAW);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, boxes.length);
   }
 
@@ -377,18 +463,18 @@ export class LiquidGlass {
     gl.uniform1f(u.Aurora, settings.aurora);
     gl.uniform1f(u.Grain, settings.grain);
     gl.uniform1f(u.Vignette, settings.vignette);
-    this.draw([[0, 0, width, height, 0]]);
+    this.draw([[0, 0, width, height, 0, 0]]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   }
 
-  paint(settings, boxes, overlays, time, night = 0) {
+  paint(settings, boxes, overlays, time, night = 0, slimeFrame) {
     const { gl, canvas, output, width, height } = this;
     const w = output.canvas.width;
     const h = output.canvas.height;
     gl.bindTexture(gl.TEXTURE_2D, this.backdropTexture);
-    const effect = settings.material === "opal" ? this.opal
-      : settings.material === "mineral" ? this.mineral
-      : settings.material === "standard" ? null : this.glass;
+    const material = materialRenderer(settings);
+    const effect = material === "liquid" ? this.glass : this[material];
+    const slime = effect && material === "slime";
     if (effect === this.glass) {
       const u = this.use(effect);
       for (const [uniform, key] of Object.entries(GLASS_UNIFORMS)) gl.uniform1f(u[uniform], settings[key]);
@@ -407,6 +493,18 @@ export class LiquidGlass {
       const black = settings.gemstones["black-opal"];
       setGemstone(gl, u.Gemstone, Object.fromEntries(Object.keys(milky).map((key) =>
         [key, milky[key] + night * (black[key] - milky[key])])));
+    } else if (slime) {
+      const u = this.use(effect);
+      gl.uniform2f(u.Time, slimeFrame.time, slimeFrame.flow);
+      gl.uniform4f(u.Optics, settings.slimeTransparency, settings.slimeRefraction, settings.slimeSwirl, settings.slimeViscosity);
+      gl.uniform4f(u.Layers, settings.slimeDrips, settings.slimeBubbles, settings.slimeBubbleSize, settings.slimeBubbleRandomness);
+      gl.uniform1f(u.Glow, settings.slimeGlow);
+      if (slimeFrame.eyes) {
+        const [left, right] = slimeFrame.eyes;
+        gl.uniform4f(u.LeftEye, ...left.position, ...left.gaze);
+        gl.uniform4f(u.RightEye, ...right.position, ...right.gaze);
+        gl.uniform4f(u.EyeShape, left.open, left.stretch, right.open, right.stretch);
+      }
     } else if (effect) {
       const u = this.use(effect);
       gl.uniform1i(u.Profile, mineralByKey.get(settings.mineralProfile)?.id ?? 0);
@@ -421,7 +519,7 @@ export class LiquidGlass {
           settings.amberInclusionDepth ?? amberInclusionDefaults.depth);
       }
     }
-    for (const { box, context, crop } of overlays) {
+    for (const { box, context, crop, eyeHost } of overlays) {
       const [x, y, cropWidth, cropHeight] = crop;
       // Shift the viewport into a tightly sized output. Transfer ownership
       // of its GPU bitmap to the DOM without reading the canvas back to JS.
@@ -429,6 +527,7 @@ export class LiquidGlass {
       canvas.height = cropHeight;
       gl.viewport(-x, y + cropHeight - h, w, h);
       gl.clear(gl.COLOR_BUFFER_BIT);
+      if (slime) gl.uniform3fv(effect.uniforms.EyeHost, eyeHost ?? [0, 0, 0]);
       this.draw([box]);
       context.transferFromImageBitmap(canvas.transferToImageBitmap());
     }
@@ -436,9 +535,10 @@ export class LiquidGlass {
     if (canvas.height !== h) canvas.height = h;
     gl.viewport(0, 0, w, h);
     this.use(this.copy);
-    this.draw([[0, 0, width, height, 0]]);
+    this.draw([[0, 0, width, height, 0, 0]]);
     if (effect) {
       gl.useProgram(effect.handle);
+      if (slime) gl.uniform3f(effect.uniforms.EyeHost, 0, 0, 0);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
       this.draw(boxes);

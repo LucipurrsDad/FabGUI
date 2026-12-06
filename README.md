@@ -39,7 +39,7 @@ LIBGL_ALWAYS_SOFTWARE=1 QTWEBENGINE_CHROMIUM_FLAGS=--ignore-gpu-blocklist qml6 d
 - **Owned library** — browse thumbnails, categories, distribution formats, and listed engine versions. Search your library, filter by engine, format, category, or platform, and sort by **Latest engine**, **Newest obtained**, or **A–Z**. With FabCLI 0.2.0 or newer, FabGUI also includes website-only listings and lets you search by seller, listing type, or file format. Website-only cards open on Fab for downloads. **Newest obtained** uses Fab's acquisition order and falls back to approximate library order where acquisition data is unavailable. FabGUI remembers your view.
 - **Complete Projects, Code Plugins, and Asset Packs** — download listings from your owned library. Pick an engine version and compatible target platform in the download dialog. The progress pane stays docked during downloads and for **10 seconds** after the last job finishes, so you can see **Done! · 100%**.
 - **Standalone desktop app** — install from Brave, Chrome, or another Chromium-compatible browser and launch it from your app menu with the translucent graphite FAB icon.
-- **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of nine MineralGL materials, including RubyGL. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
+- **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of ten materials in the Mineral picker, including RubyGL and animated SlimeGL. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
 - **Copy listing UID** — right-click a card to copy its Fab listing UID.
 - **Authentication** — sign in through a terminal and your regular browser, sign out, or view Epic/Fab session and account status (auth panel at the bottom of the page).
 
@@ -148,7 +148,7 @@ Click **Appearance** in the header. The panel opens to **Background**; use the t
 - **Glass** — choose **Regular** (LiquidGL), **Opal** (OpalGL), or **Mineral** (MineralGL). Uncheck **Enable glass** for solid surfaces; enabling it again restores your chosen glass type. Regular glass has tint, frost, refraction, bevel, dispersion, specular, caustic, and ambient-bleed controls. Frost defaults to 6 px; set it to 0 for clear glass. An index of `1.00` gives no bending.
 - **Background** — choose **Lines**, **Video**, **Gold-Gate Dark**, **Gold-Gate Light**, or **40th Anniversary**. Select **Video** to upload a clip and manage playback, looping, and speed in the same place. The local server stores one video clip at a time. Wallpapers preview as you select them. Effects include dimming, bloom, procedural aurora, particles, film grain, and vignette.
 - **Motion** — control line and effects animation and scroll parallax. Decorative animation respects the browser's reduced-motion preference.
-- **Presets** — select **Clear Glass**, **Soft Frost**, or **Aurora Glow** to switch to LiquidGL without changing your wallpaper or video. **Save custom preset** saves the current appearance, including its material, under a name. **Reset to defaults** keeps your custom presets and uploaded video. **Restore saved appearance** applies the last custom preset you saved.
+- **Presets** — select **Clear Glass**, **Soft Frost**, or **Aurora Glow** for LiquidGL, or **Classic Ectoplasm**, **Radioactive Ooze**, **Lazy Slime**, or **Extremely Suspicious Slime** for SlimeGL. Built-ins keep your wallpaper or video. **Save custom preset** saves the current appearance under a name. **Reset to defaults** keeps your custom presets and uploaded video. **Restore saved appearance** applies the last custom preset you saved.
 
 The WebGL 2 renderer adapts the optics from [NaughtyDuk's liquidGL](https://github.com/naughtyduk/liquidGL) (MIT) and uses Snell's law to sample the viewport backdrop in CSS-pixel units. If WebGL 2 or offscreen compositing is unavailable, Appearance reports the missing graphics support and shows solid surfaces. FabGUI does not request a WebGPU adapter. A synchronous XHR warning from AdGuard's `content-script-start.js` belongs to the extension.
 
@@ -179,7 +179,7 @@ qsb --qsbversion 64 --glsl '300 es,150' --hlsl 50 --msl 12 \
 
 ### MineralGL
 
-Choose **Appearance → Glass → Mineral**, then pick **JadeGL**, **PatinaGL**, **SapphireGL**, **AmberGL**, **LabradoriteGL**, **ObsidianGL**, **FluoriteGL**, **AgateGL**, or **RubyGL**. Each has its own optics and material structure. Profiles reuse the same live backdrop and can be saved with an appearance preset.
+Choose **Appearance → Glass → Mineral**, then pick **JadeGL**, **PatinaGL**, **SapphireGL**, **AmberGL**, **LabradoriteGL**, **ObsidianGL**, **FluoriteGL**, **AgateGL**, **RubyGL**, or **SlimeGL**. Each has its own optics and material structure. Profiles can be saved with an appearance preset.
 
 ### Gemstone update
 
@@ -189,7 +189,15 @@ RubyGL joins MineralGL with polished corundum, burgundy depth, scarlet facets, a
 
 **AmberGL** exposes **Inclusion density**, **Inclusion size**, and **Inclusion depth**. Set density to **Off** for clear resin. Twigs, insects, mineral fragments, air bubbles, and plant debris stay fixed in the amber as the backdrop moves.
 
-The standalone `mineralGL` project documents a small Qt Quick preview for each profile with moving reference lines. FabGUI vendors `shaders/mineral.glsl` and `web/profiles.js` from that project in `static/mineralGL/`.
+The standalone `mineralGL` project documents a small Qt Quick preview for the nine crystal and resin profiles with moving reference lines. FabGUI vendors its `shaders/mineral.glsl` and extends its profile list in `static/mineralGL/`.
+
+### SlimeGL — Living Ectoplasm
+
+Pick **Appearance → Glass → Mineral → SlimeGL — Living Ectoplasm**. Emerald folds slowly circulate into acidic lime highlights. Bulbous drips sag from pane edges, and air pockets rise, merge, or pop. The header houses the only pair of eyes; leave **Cursor Awareness** off and the eyes will still wander, blink, or stare by themselves.
+
+**Classic Ectoplasm** starts with translucent, non-refractive slime at 30 Hz. **Radioactive Ooze** adds faster circulation, denser inclusions, and refraction. Set **Slime Motion** to zero to hold the swirls, or turn off **Animate SlimeGL** to freeze the entire material. Pick 15, 30, 60 Hz or the browser's native animation cadence independently of how the rest of the app updates.
+
+[Screenshot](docs/screenshots/slimegl-library.jpg) · [Appearance controls](docs/screenshots/slimegl-controls.jpg) · [Motion demo](docs/demos/slimegl.mp4) · [Material and performance details](docs/slimegl.md)
 
 ## Layout
 

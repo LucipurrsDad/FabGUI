@@ -18,7 +18,8 @@ body { min-height: 100vh; position: relative; isolation: isolate; }
 .backdrop-ready #glassUnavailable,
 [data-material="standard"] #glassUnavailable,
 :root:not([data-material="opal"]) #opalUnavailable,
-:root:not([data-material="mineral"]) #mineralUnavailable { display: none; }
+:root:not([data-material="mineral"]) #mineralUnavailable,
+:root:not([data-material="slime"]) #slimeUnavailable { display: none; }
 
 main { position: relative; z-index: 100; }
 header.top { isolation: isolate; background: #242830; border-bottom: 1px solid var(--border); }
@@ -48,6 +49,10 @@ header.top { isolation: isolate; background: #242830; border-bottom: 1px solid v
   background-color: transparent;
   text-shadow: 0 1px 3px rgba(0, 0, 0, .8);
 }
+.glass-ready[data-material="slime"] :is(.btn, .input, .appearance-tabs, .appearance-kind label) {
+  --panel-2: rgba(13, 29, 15, .86);
+}
+.glass-ready[data-material="slime"] .brand em { color: #dbffa4; }
 .light-optics :is(#filterPanel, .asset-card, .auth-card, :has(> .optical-plate)) {
   --text: #0b1220;
   --muted: #19243a;
