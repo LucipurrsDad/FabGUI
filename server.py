@@ -786,8 +786,10 @@ class FabGuiHandler(BaseHTTPRequestHandler):
         if path == "/api/download":
             return self._send_json(200, cmd_download(body))
         if path == "/api/settings":
-            if body.get("fabcli_path"):
-                SETTINGS["fabcli_path"] = str(body.get("fabcli_path"))
+            if "fabcli_path" in body:
+                # The program FabGUI runs for every job is never settable over HTTP; edit settings.json instead.
+                return self._send_json(400, {"ok": False, "message": "fabcli_path can only be changed by editing "
+                                             f"{SETTINGS_PATH} while FabGUI is stopped."})
             if body.get("download_dir"):
                 SETTINGS["download_dir"] = resolve_download_dir(body.get("download_dir"))
             if not save_settings():
