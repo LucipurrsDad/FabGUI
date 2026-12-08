@@ -375,9 +375,12 @@ async function updateSavedVideo(file) {
   try {
     const response = await fetch(file ? "/api/backgrounds/video" : "/api/backgrounds/video/delete", {
       method: "POST",
-      ...(file && {
+      ...(file ? {
         headers: { "Content-Type": file.type || "application/octet-stream", "X-Filename": encodeURIComponent(file.name) },
         body: file,
+      } : {
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
       }),
     });
     const result = await response.json();

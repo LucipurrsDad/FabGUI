@@ -530,6 +530,9 @@ class FabGuiHandler(BaseHTTPRequestHandler):
                 return self._reject(403, "Requests must come from the local FabGUI page.")
         elif (self.headers.get("Sec-Fetch-Site") or "") != "same-origin":
             return self._reject(403, "Requests must come from the local FabGUI page.")
+        if path in self.RAW_BODY_POSTS and not self.headers.get("X-Filename"):
+            # The custom header makes browsers preflight the upload, whatever its content type.
+            return self._reject(400, "Video uploads must include an X-Filename header.")
         if path not in self.RAW_BODY_POSTS:
             content_type = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
             if content_type != "application/json":
