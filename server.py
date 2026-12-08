@@ -61,6 +61,39 @@ def resolve_download_dir(value=None):
     return str(Path(text).expanduser().resolve())
 
 
+def validate_download_dir(path):
+    """Return None if `path` (already resolved) is an acceptable download location, else the reason it is not.
+
+    Allowed: a folder inside the home directory (or inside an extra root listed under `extra_download_roots` in
+    settings.json, which the HTTP API cannot change), but not the home directory or a root itself, not inside a dot
+    folder (~/.config, ~/.ssh, ~/.local/share/applications, ...), and not an Unreal project folder.
+    """
+    target = Path(path)
+    roots = [Path.home().resolve()]
+    for extra in SETTINGS.get("extra_download_roots") or []:
+        try:
+            roots.append(Path(_expand_home_env(str(extra))).expanduser().resolve())
+        except Exception:
+            continue
+    inside = None
+    for root in roots:
+        try:
+            inside = (root, target.relative_to(root))
+            break
+        except ValueError:
+            continue
+    if inside is None:
+        return f"{target} is outside your home folder"
+    root, relative = inside
+    if not relative.parts:
+        return f"{target} is the top of {root}; pick a folder inside it"
+    if any(part.startswith(".") for part in relative.parts):
+        return f"{target} is inside a hidden (dot) folder"
+    if target.is_dir() and any(child.suffix == ".uproject" for child in target.iterdir() if child.is_file()):
+        return f"{target} is an Unreal project folder"
+    return None
+
+
 def load_settings():
     global SETTINGS
     SETTINGS = dict(DEFAULTS)
@@ -71,6 +104,8 @@ def load_settings():
                 SETTINGS["fabcli_path"] = str(saved["fabcli_path"])
             if saved.get("download_dir"):
                 SETTINGS["download_dir"] = resolve_download_dir(saved["download_dir"])
+            if isinstance(saved.get("extra_download_roots"), list):
+                SETTINGS["extra_download_roots"] = [str(root) for root in saved["extra_download_roots"]]
     except Exception:
         pass
 
@@ -383,6 +418,10 @@ def cmd_download(body):
                 "data": None, "code": 6}
 
     output_dir = resolve_download_dir(body.get("output_dir"))
+    problem = validate_download_dir(output_dir)
+    if problem:
+        return {"ok": False, "kind": "invalid_args", "message": f"Refusing to download there: {problem}.",
+                "data": None, "code": 6}
     try:
         os.makedirs(output_dir, exist_ok=True)
     except OSError as exc:
@@ -791,7 +830,14 @@ class FabGuiHandler(BaseHTTPRequestHandler):
                 return self._send_json(400, {"ok": False, "message": "fabcli_path can only be changed by editing "
                                              f"{SETTINGS_PATH} while FabGUI is stopped."})
             if body.get("download_dir"):
-                SETTINGS["download_dir"] = resolve_download_dir(body.get("download_dir"))
+                wanted = resolve_download_dir(body.get("download_dir"))
+                problem = validate_download_dir(wanted)
+                if problem:
+                    return self._send_json(400, {"ok": False, "message": f"Download folder not changed: {problem}."})
+                SETTINGS["download_dir"] = wanted
+            if "extra_download_roots" in body:
+                return self._send_json(400, {"ok": False, "message": "extra_download_roots can only be changed by "
+                                             f"editing {SETTINGS_PATH} while FabGUI is stopped."})
             if not save_settings():
                 return self._send_json(500, {"ok": False, "message": "failed to write settings.json"})
             return self._send_json(200, {"ok": True, **SETTINGS})

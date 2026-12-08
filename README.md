@@ -211,7 +211,11 @@ FabGUI's API only accepts requests from the FabGUI page itself. The server liste
 `/api/` request must be addressed to `127.0.0.1:<port>` or `localhost:<port>` (this blocks DNS-rebinding pages). Every
 POST must come from the FabGUI page's own origin and, apart from the video upload, be sent as `application/json`, so
 browsers have to ask permission first, which FabGUI never grants. The FabCLI program path (`fabcli_path`) cannot be
-changed over the API at all: edit `settings.json` while FabGUI is stopped. Other websites open in your browser therefore cannot
+changed over the API at all: edit `settings.json` while FabGUI is stopped.
+
+Downloads only go to a folder inside your home directory (not the home folder itself, not a hidden dot folder such as
+`~/.config`, and never a folder containing a `.uproject`). To allow another drive, list it in `settings.json` while
+FabGUI is stopped, e.g. `"extra_download_roots": ["/mnt/games"]`; the API cannot change this list. Other websites open in your browser therefore cannot
 change settings, start downloads, or read your library through FabGUI.
 
 ## Layout
