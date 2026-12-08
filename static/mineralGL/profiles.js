@@ -11,6 +11,7 @@ export const minerals = [
   { key: "ruby", name: "RubyGL", variant: "Crystalline Ruby", light: false },
   { key: "slime", name: "SlimeGL", variant: "Living Ectoplasm", light: false, renderer: "slime" },
   { key: "riptide", name: "RiptideGL", variant: "Living Ocean", light: false, renderer: "riptide" },
+  { key: "retro", name: "RetroGL", variant: "An Arcade Inside", light: false, renderer: "retro" },
 ].map((profile, id) => ({ ...profile, id }));
 
 export const mineralByKey = new Map(minerals.map(profile => [profile.key, profile]));

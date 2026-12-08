@@ -1,6 +1,7 @@
 import { createGlassScene } from "./liquidGL/glass-scene.js";
 import { minerals, mineralByKey, materialRenderer, amberInclusionDefaults } from "./mineralGL/profiles.js";
 import { riptideRanges, riptideChecks, riptidePresets } from "./mineralGL/riptide-settings.js";
+import { retroRanges, retroChecks, retroPresets } from "./mineralGL/retro-settings.js";
 
 const STORAGE_KEY = "fabgui.appearance.v4";
 const WALLPAPERS = {
@@ -69,6 +70,7 @@ const ranges = {
     ["slimeEyeActivity", "slimeEyeActivity", "Eye Activity", 0, 1, .01, .52, percent],
   ],
   ...riptideRanges,
+  ...retroRanges,
   backgroundEffects: [
     ["dim", "wallpaperDim", "Background dimming", 0, 70, 1, 24, (value) => `${value}%`],
     ["bloom", "wallpaperBloom", "Background bloom", 0, 1, .01, 0, percent],
@@ -88,16 +90,18 @@ const slimeChecks = { slimeAnimated: true, slimeEyes: true, slimeCursor: false }
 const materialControls = {
   slime: { ranges: ranges.slimeOptics, checks: slimeChecks },
   riptide: { ranges: Object.values(riptideRanges).flat(), checks: riptideChecks },
+  retro: { ranges: Object.values(retroRanges).flat(), checks: retroChecks },
 };
 const animatedProfiles = Object.keys(materialControls);
 const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop", "glassEnabled",
-  ...Object.keys(slimeChecks), ...Object.keys(riptideChecks)];
+  ...Object.keys(slimeChecks), ...Object.keys(riptideChecks), ...Object.keys(retroChecks)];
 const animationRates = ["15", "30", "60", "native"];
 const defaults = {
   wallpaperKind: "lines", videoSrc: "", material: "liquid", opalMode: "automatic", mineralProfile: "jade",
   ...Object.fromEntries(checks.map((key) => [key, true])),
   ...slimeChecks,
   ...riptideChecks,
+  ...retroChecks,
   ...Object.fromEntries(animatedProfiles.map((profile) => [`${profile}Rate`, "30"])),
   ...Object.fromEntries(Object.values(ranges).flat().map(([key, , , , , , initial]) => [key, initial])),
   gemstones: gemstoneDefaults,
@@ -115,6 +119,7 @@ const presets = [
   ["Extremely Suspicious Slime", { mineralProfile: "slime", slimeTransparency: .25, slimeMotion: .42,
     slimeViscosity: .83, slimeEyeActivity: .94, slimeCursor: true }],
   ...riptidePresets,
+  ...retroPresets,
 ];
 const $ = (selector) => document.querySelector(selector);
 const byId = (id) => document.getElementById(id);

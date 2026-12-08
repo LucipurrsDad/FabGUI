@@ -66,6 +66,7 @@
             <p id="mineralUnavailable" class="appearance-hint" role="status" hidden>MineralGL could not load its refraction shader. Standard surfaces are shown.</p>
             <p id="slimeUnavailable" class="appearance-hint" role="status" hidden>SlimeGL could not load its material shader. Standard surfaces are shown.</p>
             <p id="riptideUnavailable" class="appearance-hint" role="status" hidden>RiptideGL could not load its material shader. Standard surfaces are shown.</p>
+            <p id="retroUnavailable" class="appearance-hint" role="status" hidden>RetroGL could not load its material shader. Standard surfaces are shown.</p>
             <div class="appearance-tabs" role="tablist" aria-label="Appearance sections">
               <button id="backgroundTab" type="button" role="tab" aria-selected="true" aria-controls="backgroundSection">Background</button>
               <button id="glassTab" type="button" role="tab" aria-selected="false" aria-controls="glassSection" tabindex="-1">Glass</button>
@@ -180,6 +181,25 @@
                     <label class="appearance-check"><input id="oceanLightning" type="checkbox"> Lightning</label>
                     <fieldset class="appearance-material-fields" id="oceanLightningSettings" aria-label="Lightning settings"></fieldset>
                   </details>
+                </div>
+                <div id="retroSettings" hidden>
+                  <details class="appearance-material-group" open>
+                    <summary>Arcade</summary>
+                    <div id="retroScreen"></div>
+                    <label class="appearance-check"><input id="retroAnimated" type="checkbox" checked> Run the games</label>
+                    <label class="appearance-range-label" for="retroRate">Animation update rate</label>
+                    <select id="retroRate" class="input">
+                      <option value="15">15 Hz — Low power</option>
+                      <option value="30" selected>30 Hz — Balanced</option>
+                      <option value="60">60 Hz — Smooth</option>
+                      <option value="native">Native refresh</option>
+                    </select>
+                  </details>
+                  <details class="appearance-material-group">
+                    <summary>CRT and Glass</summary>
+                    <div id="retroCrt"></div>
+                  </details>
+                  <p class="appearance-hint">The games play themselves at 15 steps per second times the simulation speed. Turn off Run the games to hold the current frame.</p>
                 </div>
               </div>
               <div id="gemstoneOptics" hidden></div>

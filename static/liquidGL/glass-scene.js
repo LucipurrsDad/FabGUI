@@ -1,6 +1,7 @@
 import { LiquidGlass } from "./fabgui-glass.js";
 import { mineralByKey, materialRenderer } from "../mineralGL/profiles.js";
 import { slimeEyePose } from "../mineralGL/slime-eyes.js";
+import { createArcade } from "../mineralGL/retro-games.js";
 
 const LINE_COLORS = ["#6e9cc8", "#a484c6", "#68c4ae", "#ca9c76", "#aeaed0", "#76bae4", "#d490b0", "#84d09c"];
 const FRAME_INTERVAL = 1000 / 30;
@@ -15,6 +16,10 @@ const ANIMATIONS = {
   },
   riptide: {
     speeds: (s) => [s.oceanMotion, s.oceanMotion * s.oceanCausticMotion, s.oceanMotion * s.oceanCurrentSpeed],
+  },
+  // The first phase is the arcade's game clock.
+  retro: {
+    speeds: (s) => [s.retroSpeed, 0, 0],
   },
 };
 
@@ -97,7 +102,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
   const eyePanelActions = eyePanel.querySelector(".header-actions");
   const plates = new Map();
   const stats = { frames: 0, backdropFrames: 0, uploads: 0, cards: 0, overlays: 0,
-    slimeFrames: 0, riptideFrames: 0, eyeHosts: 0, wildlifeHosts: 0 };
+    slimeFrames: 0, riptideFrames: 0, retroFrames: 0, eyeHosts: 0, wildlifeHosts: 0 };
   const clocks = Object.fromEntries(Object.keys(ANIMATIONS).map((name) => [name, { phases: [0, 0, 0], last: null, due: 0 }]));
   let visibleAnimation;
   let eyeHost;
@@ -123,6 +128,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     mineral: { url: new URL("../mineralGL/mineral.glsl", import.meta.url), prepare: "prepareMineral" },
     slime: { url: new URL("../mineralGL/slime.glsl", import.meta.url), prepare: "prepareSlime" },
     riptide: { url: new URL("../mineralGL/riptide.glsl", import.meta.url), prepare: "prepareRiptide" },
+    retro: { url: new URL("../mineralGL/retro.glsl", import.meta.url), prepare: "prepareRetro" },
   };
   let night = null;
   let transition;
@@ -284,6 +290,18 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
       Math.min(height - radius * 1.25, Math.max(radius * 1.25, brand.top + brand.height * .5 - panel.top)), radius];
   }
 
+  // One arcade for the whole page. It advances by the game clock, so a
+  // suspended or frozen material leaves the games where they were.
+  let arcade;
+  let arcadeClock = 0;
+  function renderRetro(clock) {
+    arcade ??= createArcade((Date.now() & 0xffff) + 1);
+    const elapsed = Math.max(0, clock.phases[0] - arcadeClock);
+    arcadeClock = clock.phases[0];
+    const changed = arcade.step(elapsed, { genre: Math.round(settings.retroGenre), speed: 1, density: settings.retroDensity });
+    if (changed || !renderer.frameSize) renderer.uploadFrame(arcade.frame, arcade.width, arcade.height);
+  }
+
   function renderSlime(eyesBox) {
     const [time, flow, eyes] = clocks.slime.phases;
     if (!eyesBox || !settings.slimeEyes) return { time, flow };
@@ -423,6 +441,7 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
         }
       }
     }
+    if (material === "retro") renderRetro(clock);
     const animation = slime ? renderSlime(eyesBox) : riptide ? { phases: clock.phases, moving: animationEnabled } : undefined;
     renderer.paint(settings, boxes, overlays, motion ? time : 0, night ?? 0, animation);
     const nextVisible = clock && (boxes.length || shownOverlays) ? material : undefined;

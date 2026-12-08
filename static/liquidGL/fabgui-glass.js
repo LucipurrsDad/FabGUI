@@ -380,6 +380,21 @@ vec4 shadeAnimatedOcean(vec2 local, vec2 normal, float distance, float aa) {
 }`, "shadeAnimatedOcean(local, normal, distance, aa)");
 }
 
+function retroFragment(source) {
+  return animatedFragment(source, `
+uniform sampler2D uFrame;
+uniform vec2 uFrameSize;
+uniform vec4 uCrt;`, `
+vec4 shadeAnimatedRetro(vec2 local) {
+  // uOptics: transparency, refraction, pixel size, colour depth.
+  // uCrt: scanlines, persistence, curvature, palette.
+  RetroSettings settings = RetroSettings(vec4(uOptics.z, uOptics.w, uCrt.w, uOptics.x), vec4(uCrt.xyz, uOptics.y));
+  RetroCell cell = retroCell(local, halfBox * 2., seed, settings, uFrameSize);
+  RetroSurface surface = shadeRetro(texture(uFrame, cell.uv), cell, local, settings);
+  return compositeAnimated(surface.screen, surface.opacity, surface.bend);
+}`, "shadeAnimatedRetro(local)");
+}
+
 function oceanLightning(time, frequency) {
   if (frequency <= 0) return 0;
   // One pulse in each long slot, with margins that keep adjacent pulses apart.
@@ -441,6 +456,23 @@ export class LiquidGlass {
 
   prepareRiptide(source) {
     this.riptide = program(this.gl, riptideFragment(source), "Size Backdrop Time Optics Finish Waves Wind Caustic Foam Sky Plankton WildlifeDensity WildlifeHost");
+  }
+
+  prepareRetro(source) {
+    const { gl } = this;
+    this.retro = program(gl, retroFragment(source), "Size Backdrop Optics Frame FrameSize Crt");
+    // The arcade frame is read one texel per virtual pixel.
+    this.frameTexture = texture(gl);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  }
+
+  uploadFrame(pixels, width, height) {
+    const { gl } = this;
+    if (!this.frameTexture) return;
+    gl.bindTexture(gl.TEXTURE_2D, this.frameTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    this.frameSize = [width, height];
   }
 
   resize(width, height, dpr) {
@@ -526,7 +558,16 @@ export class LiquidGlass {
     const effect = material === "liquid" ? this.glass : this[material];
     const slime = effect && material === "slime";
     const riptide = effect && material === "riptide";
-    if (effect === this.glass) {
+    if (effect && material === "retro") {
+      const u = this.use(effect);
+      gl.uniform4f(u.Optics, settings.retroTransparency, settings.retroRefraction, settings.retroPixel, settings.retroDepth);
+      gl.uniform4f(u.Crt, settings.retroScanlines, settings.retroPersistence, settings.retroCurvature, settings.retroPalette);
+      gl.uniform2fv(u.FrameSize, this.frameSize ?? [1, 1]);
+      gl.uniform1i(u.Frame, 1);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.frameTexture);
+      gl.activeTexture(gl.TEXTURE0);
+    } else if (effect === this.glass) {
       const u = this.use(effect);
       for (const [uniform, key] of Object.entries(GLASS_UNIFORMS)) gl.uniform1f(u[uniform], settings[key]);
       // Legacy bevelWidth was a fraction. Its reference is now a fixed 80px
