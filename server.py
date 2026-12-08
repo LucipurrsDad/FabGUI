@@ -273,22 +273,33 @@ def parse_fab_result(res):
             "data": data if error is None else None, "timed_out": bool(res.get("timed_out"))}
 
 
-def flatten_download(output_dir):
-    if not output_dir:
-        return
-    content_dir = os.path.join(output_dir, "content")
-    if not os.path.isdir(content_dir):
-        return
-    for entry in os.listdir(content_dir):
-        src = os.path.join(content_dir, entry)
-        dst = os.path.join(output_dir, entry)
-        if os.path.exists(dst):
-            shutil.rmtree(dst) if os.path.isdir(dst) else os.remove(dst)
-        shutil.move(src, dst)
-    try:
-        os.rmdir(content_dir)
-    except OSError:
-        pass
+FABCLI_BOOKKEEPING = {".fabcli-asset.json", ".fabcli-chunks"}
+
+
+def flatten_download(staging_dir, output_dir):
+    """Move a finished download from its private staging folder into output_dir without touching existing data.
+
+    FabCLI wrote into `staging_dir` (a fresh folder FabGUI created inside output_dir). Its files sit under
+    `content/` (or directly in the folder). They are moved up only if none of them already exists in output_dir;
+    otherwise everything stays in the staging folder and the returned message says where. Nothing is ever
+    deleted or overwritten in output_dir. Returns None on success, else a message for the user.
+    """
+    source = os.path.join(staging_dir, "content")
+    if not os.path.isdir(source):
+        source = staging_dir
+    entries = [entry for entry in os.listdir(source)
+               if not (source == staging_dir and entry in FABCLI_BOOKKEEPING)]
+    clashes = [entry for entry in entries if os.path.lexists(os.path.join(output_dir, entry))]
+    if clashes:
+        shown = ", ".join(os.path.join(output_dir, entry) for entry in clashes[:5])
+        more = f" and {len(clashes) - 5} more" if len(clashes) > 5 else ""
+        return (f"Download finished, but {shown}{more} already exists, so nothing was moved. "
+                f"The downloaded files are in {source}.")
+    for entry in entries:
+        shutil.move(os.path.join(source, entry), os.path.join(output_dir, entry))
+    # The staging folder now holds only FabCLI bookkeeping that FabGUI's own download created.
+    shutil.rmtree(staging_dir, ignore_errors=True)
+    return None
 
 
 def cleanup_cache(output_dir):
@@ -312,6 +323,7 @@ def start_job(name, args_fn, meta=None):
 
     def runner():
         output_dir = job["meta"].get("output_dir")
+        staging_dir = job["meta"].get("staging_dir")
         try:
             proc = fabcli_proc(args_fn())
             res = collect_proc(proc)
@@ -321,7 +333,7 @@ def start_job(name, args_fn, meta=None):
         parsed = parse_fab_result(res)
 
         if not parsed["ok"] and parsed.get("kind") == "output_collision" and job["name"] == "download":
-            cleanup_cache(output_dir)
+            cleanup_cache(staging_dir or output_dir)
             try:
                 proc = fabcli_proc(args_fn())
                 res = collect_proc(proc)
@@ -329,6 +341,18 @@ def start_job(name, args_fn, meta=None):
                 res = {"ok": False, "code": -1, "timed_out": False, "stdout": "",
                        "stderr": f"failed to run fabcli: {exc}"}
             parsed = parse_fab_result(res)
+
+        if staging_dir and output_dir:
+            if parsed["ok"]:
+                try:
+                    problem = flatten_download(staging_dir, output_dir)
+                except OSError as exc:
+                    problem = f"Download finished but could not be moved into {output_dir}: {exc}. Files are in {staging_dir}."
+                if problem:
+                    parsed = dict(parsed, ok=False, kind="output_collision", message=problem)
+            else:
+                # A failed download leaves only partial files in FabGUI's own staging folder.
+                shutil.rmtree(staging_dir, ignore_errors=True)
 
         with JOBS_LOCK:
             job["state"] = "error" if not parsed["ok"] else "success"
@@ -343,10 +367,6 @@ def start_job(name, args_fn, meta=None):
                                                 "finished_at": job["updated_at"],
                                                 "ok": parsed["ok"], "result": parsed})
                     del DOWNLOAD_HISTORY[50:]
-
-        if parsed["ok"] and output_dir:
-            flatten_download(output_dir)
-            cleanup_cache(output_dir)
 
     threading.Thread(target=runner, daemon=True, name=f"fabgui-job-{jid}").start()
     return jid
@@ -422,14 +442,22 @@ def cmd_download(body):
     if problem:
         return {"ok": False, "kind": "invalid_args", "message": f"Refusing to download there: {problem}.",
                 "data": None, "code": 6}
+    if body.get("into_empty") and os.path.isdir(output_dir) and \
+            any(entry not in FABCLI_BOOKKEEPING for entry in os.listdir(output_dir)):
+        return {"ok": False, "kind": "output_collision", "message": f"{output_dir} is not empty.",
+                "data": None, "code": 6}
+    # FabCLI downloads into a fresh private folder; finished files are moved into output_dir only if nothing
+    # there would be replaced. So --force can only mean "download again", never "overwrite my files".
+    staging_dir = os.path.join(output_dir, f"fabgui-download-{uuid.uuid4().hex[:8]}")
     try:
         os.makedirs(output_dir, exist_ok=True)
+        os.makedirs(staging_dir)
     except OSError as exc:
         return {"ok": False, "kind": "permission_denied",
                 "message": f"cannot create download directory {output_dir}: {exc}",
                 "data": None, "code": 13}
 
-    args = ["download", "--uid", uid, "--output", output_dir]
+    args = ["download", "--uid", uid, "--output", staging_dir]
     engine = str(body.get("engine") or "").strip()
     platform = str(body.get("platform") or "").strip()
     if engine:
@@ -439,10 +467,8 @@ def cmd_download(body):
     args += ["--jobs", str(int(body.get("jobs") or 8))]
     if body.get("force"):
         args.append("--force")
-    if body.get("into_empty"):
-        args.append("--into-empty")
 
-    jid = start_job("download", lambda: list(args), {"uid": uid, "output_dir": output_dir})
+    jid = start_job("download", lambda: list(args), {"uid": uid, "output_dir": output_dir, "staging_dir": staging_dir})
     return {"ok": True, "job_id": jid}
 
 
