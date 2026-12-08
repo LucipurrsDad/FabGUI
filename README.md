@@ -205,6 +205,14 @@ Pick **Appearance → Glass → Mineral → RiptideGL — Living Ocean** for rol
 
 [All five looks and the motion reel](docs/riptidegl.md)
 
+## Security
+
+FabGUI's API only accepts requests from the FabGUI page itself. The server listens on `127.0.0.1` only, and every
+`/api/` request must be addressed to `127.0.0.1:<port>` or `localhost:<port>` (this blocks DNS-rebinding pages). Every
+POST must come from the FabGUI page's own origin and, apart from the video upload, be sent as `application/json`, so
+browsers have to ask permission first, which FabGUI never grants. Other websites open in your browser therefore cannot
+change settings, start downloads, or read your library through FabGUI.
+
 ## Layout
 
 - `server.py` — Python HTTP server and FabCLI wrapper.

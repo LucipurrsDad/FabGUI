@@ -422,6 +422,55 @@ MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=ut
 class FabGuiHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    # Endpoints whose POST body is not JSON (they keep their own content type).
+    RAW_BODY_POSTS = {"/api/backgrounds/video"}
+
+    def _local_hosts(self):
+        port = self.server.server_port
+        return {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def _reject(self, code, message):
+        """Refuse a request and drop the connection (no CORS headers, ever)."""
+        self.close_connection = True
+        # Discard any unread body so the refusal is not mistaken for a pipelined request.
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except Exception:
+            length = 0
+        if 0 < length <= 1024 * 1024:
+            try:
+                self.rfile.read(length)
+            except Exception:
+                pass
+        self._send_json(code, {"ok": False, "message": message})
+        return False
+
+    def _guard_api(self, path, method):
+        """Only the FabGUI page itself may use the API.
+
+        - Host must be the loopback address we listen on (blocks DNS rebinding).
+        - POST must come from our own origin (blocks cross-site requests from other pages).
+        - JSON POSTs must declare application/json, which forces a CORS preflight the server never approves.
+        """
+        if not path.startswith("/api/"):
+            return True
+        if (self.headers.get("Host") or "").strip().lower() not in self._local_hosts():
+            return self._reject(403, "FabGUI only answers requests addressed to its local address.")
+        if method != "POST":
+            return True
+        port = self.server.server_port
+        origin = self.headers.get("Origin")
+        if origin is not None:
+            if origin not in {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}:
+                return self._reject(403, "Requests must come from the local FabGUI page.")
+        elif (self.headers.get("Sec-Fetch-Site") or "") != "same-origin":
+            return self._reject(403, "Requests must come from the local FabGUI page.")
+        if path not in self.RAW_BODY_POSTS:
+            content_type = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if content_type != "application/json":
+                return self._reject(415, "FabGUI API requests must be sent as application/json.")
+        return True
+
     def log_message(self, fmt, *args):
         print(f"[fabgui] {self.address_string()} - {fmt % args}", flush=True)
 
@@ -637,6 +686,8 @@ class FabGuiHandler(BaseHTTPRequestHandler):
         parsed = urlparse(self.path)
         path = parsed.path or "/"
         query = {key: values[-1] for key, values in parse_qs(parsed.query).items()}
+        if not self._guard_api(path, "GET"):
+            return
 
         if path == "/api/health":
             return self._send_json(200, {"ok": True, "fabcli": SETTINGS["fabcli_path"],
@@ -705,6 +756,10 @@ class FabGuiHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         parsed = urlparse(self.path)
         path = parsed.path or "/"
+        if not path.startswith("/api/"):
+            return self._reject(404, "not found")
+        if not self._guard_api(path, "POST"):
+            return
         if path == "/api/backgrounds/video":
             return self._handle_video_upload()
         if path == "/api/backgrounds/video/delete":
@@ -717,11 +772,6 @@ class FabGuiHandler(BaseHTTPRequestHandler):
                     pass
             return self._send_json(200, {"ok": True, "removed": removed})
         if path == "/api/auth/login":
-            port = self.server.server_port
-            local_origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
-            if self.headers.get("Origin") not in local_origins:
-                self.close_connection = True
-                return self._send_json(403, {"ok": False, "message": "Start sign-in from the local FabGUI page."})
             self._read_body()
             try:
                 open_login_terminal()
