@@ -39,7 +39,7 @@ LIBGL_ALWAYS_SOFTWARE=1 QTWEBENGINE_CHROMIUM_FLAGS=--ignore-gpu-blocklist qml6 d
 - **Owned library** — browse thumbnails, categories, distribution formats, and listed engine versions. Search your library, filter by engine, format, category, or platform, and sort by **Latest engine**, **Newest obtained**, or **A–Z**. With FabCLI 0.2.0 or newer, FabGUI also includes website-only listings and lets you search by seller, listing type, or file format. Website-only cards open on Fab for downloads. **Newest obtained** uses Fab's acquisition order and falls back to approximate library order where acquisition data is unavailable. FabGUI remembers your view.
 - **Complete Projects, Code Plugins, and Asset Packs** — download listings from your owned library. Pick an engine version and compatible target platform in the download dialog. The progress pane stays docked during downloads and for **10 seconds** after the last job finishes, so you can see **Done! · 100%**.
 - **Standalone desktop app** — install from Brave, Chrome, or another Chromium-compatible browser and launch it from your app menu with the translucent graphite FAB icon.
-- **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of eleven materials in the Mineral picker, including RubyGL, SlimeGL, and RiptideGL. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
+- **Tunable optical materials** — choose solid surfaces, regular glass, OpalGL, or one of twelve materials in the Mineral picker, including RubyGL, SlimeGL, RiptideGL, and RetroGL. The refractive materials work with wallpaper, video, and procedural backgrounds. Save your own appearance presets. Notifications dismiss after **8 seconds**.
 - **Copy listing UID** — right-click a card to copy its Fab listing UID.
 - **Authentication** — sign in through a terminal and your regular browser, sign out, or view Epic/Fab session and account status (auth panel at the bottom of the page).
 
@@ -179,7 +179,7 @@ qsb --qsbversion 64 --glsl '300 es,150' --hlsl 50 --msl 12 \
 
 ### MineralGL
 
-Choose **Appearance → Glass → Mineral**, then pick **JadeGL**, **PatinaGL**, **SapphireGL**, **AmberGL**, **LabradoriteGL**, **ObsidianGL**, **FluoriteGL**, **AgateGL**, **RubyGL**, **SlimeGL**, or **RiptideGL**. Each has its own optics and material structure. Profiles can be saved with an appearance preset.
+Choose **Appearance → Glass → Mineral**, then pick **JadeGL**, **PatinaGL**, **SapphireGL**, **AmberGL**, **LabradoriteGL**, **ObsidianGL**, **FluoriteGL**, **AgateGL**, **RubyGL**, **SlimeGL**, **RiptideGL**, or **RetroGL**. Each has its own optics and material structure. Profiles can be saved with an appearance preset.
 
 ### Gemstone update
 
@@ -204,6 +204,12 @@ Pick **Appearance → Glass → Mineral → SlimeGL — Living Ectoplasm**. Emer
 Pick **Appearance → Glass → Mineral → RiptideGL — Living Ocean** for rolling water, underwater caustics, and whitecaps. **Tropical Lagoon**, **Open Ocean**, **Midnight Ocean**, **Raging Riptide**, and **Glassy Sea** set five different conditions. Expand the four control groups to adjust the water, waves, underwater life, or weather, then save your own preset. Refraction is optional, and fish are confined to the header.
 
 [All five looks and the motion reel](docs/riptidegl.md)
+
+### RetroGL — An Arcade Inside
+
+Pick **Appearance → Glass → Mineral → RetroGL — An Arcade Inside** and the panels show miniature games that play themselves: space shooter, platformer, racing, dungeon crawler, pong, survivors-like, city builder and artillery. They are simulations, not recordings. Choose one game or rotate through all, set 1-bit or 2-bit color, one of four palettes, pixel size, speed and entity density, and add scanlines, phosphor persistence and screen curvature. **Pocket Arcade**, **Amber Mainframe**, **Frantic Cabinet**, and **Mosaic Lens** are the presets.
+
+[Controls and renderer](docs/retrogl.md)
 
 ## Security
 

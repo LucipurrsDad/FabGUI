@@ -37,4 +37,4 @@ RetroGL shares the animation scheduler, visibility and reduced-motion handling, 
 - All eight games ran 4,500 steps each in Node without errors; a step costs 0.03–0.07 ms.
 - The WebGL fragment compiled offline with `glslangValidator`.
 - The same core and game file rendered in mineralGL's Qt Quick module on an RX 9070 XT.
-- Not yet checked in a browser inside FabGUI.
+- FabGUI's WebGL renderer drew RetroGL in Chromium with no console errors, through the mineralGL demo page that uses the same renderer file. The FabGUI settings pane itself has not been exercised.
