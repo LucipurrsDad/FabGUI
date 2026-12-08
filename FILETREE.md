@@ -73,6 +73,9 @@ FabGUI/
     │   ├── mineral.glsl                 MineralGL shader shared with the standalone project
     │   ├── profiles.js                  Names and stable profile IDs for the Glass picker
     │   ├── riptide-settings.js          RiptideGL control ranges, switches, and five presets
+    │   ├── retro.glsl              RetroGL pixel grid, palette and CRT core
+    │   ├── retro-games.js          Eight self-playing games drawing a 160×90 frame
+    │   ├── retro-settings.js       RetroGL ranges, switch and presets
     │   ├── riptide.glsl                 Portable wave, caustic, foam, and wildlife shading
     │   ├── slime-eyes.js                Deterministic gaze, rest, and blink poses for one pair
     │   └── slime.glsl                   Portable procedural flow, drips, bubbles and eye shading

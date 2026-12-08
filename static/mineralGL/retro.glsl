@@ -35,11 +35,12 @@ RetroCell retroCell(vec2 local, vec2 size, float seed, RetroSettings s, vec2 fra
   vec2 grid = tube / pixel;
   vec2 cell = floor(grid);
   // Each surface starts at its own column so neighbours show different parts
-  // of the game. Short surfaces keep the bottom of the field, where the ship,
-  // the ground and the city are.
-  float rows = size.y / pixel;
-  vec2 origin = vec2(floor(retroHash(seed) * frameSize.x), min(0., floor(rows - frameSize.y)));
-  vec2 texel = mod(cell + origin, frameSize);
+  // of the game.
+  // The field repeats sideways. Vertically its bottom row sits on the bottom
+  // of the surface; a taller surface extends the top row upward.
+  float rows = floor(size.y / pixel);
+  vec2 texel = vec2(mod(cell.x + floor(retroHash(seed) * frameSize.x), frameSize.x),
+    clamp(cell.y + frameSize.y - rows, 0., frameSize.y - 1.));
   float edge = max(abs(q.x), abs(q.y));
   return RetroCell((texel + .5) / frameSize, grid - cell, (cell + .5) * pixel,
     1. - s.crt.z * .55 * smoothstep(.55, 1.05, edge) * smoothstep(.2, 1.4, length(q)));

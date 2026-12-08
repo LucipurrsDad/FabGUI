@@ -2,6 +2,15 @@
 
 ## Current build stage
 
+RetroGL is FabGUI profile 11 on branch `retrogl` (not pushed, not installed):
+eight self-playing games simulated in `retro-games.js`, a portable CRT core in
+`retro.glsl`, eleven controls and four presets. The games ran 4,500 steps each
+in Node and the WebGL fragment compiled offline; it has not been opened in a
+browser yet. mineralGL for KDE runs the same two files. Next: check it in
+FabGUI, capture stills, then merge and run `update.sh`.
+
+## Previous stage
+
 RiptideGL is FabGUI profile 10 with five ocean presets, tunable waves and
 optics, underwater effects, and weather. It shares SlimeGL's frame scheduling
 and optical compositor. The README links the five stills and labeled motion
