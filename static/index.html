@@ -35,7 +35,10 @@
   <div class="background-stage" aria-hidden="true">
   <canvas id="glassViewport"></canvas>
   <img id="wallpaperImage" alt="" hidden>
-  <video id="videoWallpaper" muted playsinline preload="auto" hidden></video>
+  <!-- The clip is only a texture source for the canvas. It lives in a shadow
+       root so browser extensions that restyle or overlay every <video> on a
+       page (upscalers, enhancers) do not find it and cover the materials. -->
+  <div id="videoHost" hidden><template shadowrootmode="open"><video id="videoWallpaper" muted playsinline preload="auto"></video></template></div>
   <svg id="lineArtwork" viewBox="0 0 1600 1000" hidden focusable="false">
     <path class="line line-a" d="M-120 200 C220 60 430 340 720 210 S1180 70 1720 240" style="--ls:26s;--lc:14s;--op:0.65;--sw:1.0" />
     <path class="line line-b" d="M-140 320 C260 140 470 490 790 310 S1260 130 1780 350" style="--ls:34s;--lc:16s;--op:0.5;--sw:1.2;animation-direction:reverse" />

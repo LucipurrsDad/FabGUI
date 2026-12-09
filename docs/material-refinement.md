@@ -71,7 +71,13 @@ Limit: only the cards are sampled. The header and filter bar are separate layers
 
 ## Video background
 
-Not reproduced. In Chromium at 1.75× scale with the installed 1920×1080 clip playing, the material stayed on the cards for LiquidGL, OpalGL, JadeGL, SapphireGL, SlimeGL and RetroGL: after a reload, after scrolling, across the loop point, and when switching between a still image, the line background and the video without reloading. The cause is therefore not found. Useful next evidence: the browser it happens in, the material, and whether it happens at once or after some time.
+Symptom: with a video background the material appears on the cards and filter bar for a moment after launch, then disappears, while the header keeps it. It happened in the everyday browser profile and not in a private window or a clean profile.
+
+Likely cause (read from the extension's code, not yet confirmed in the affected profile): a video-upscaler extension finds every `<video>` in the page and mounts its own canvas next to it. FabGUI's clip is only a texture source and sits inside the background stage, so that canvas covered the stage canvas, which is where the cards and filter bar are drawn. The header draws into its own canvas above the stage and was not covered.
+
+Change: the clip now lives in a shadow root (`#videoHost`), where `document.querySelectorAll("video")` does not reach it, and the stage hides any child that is not one of FabGUI's own layers. The video still plays and the material and scheduler are unchanged.
+
+Checked in Chromium: the clip plays from the shadow root, frames keep uploading, the page reports no `<video>` to outside scripts, and an element injected into the stage is not displayed. Not checked: the affected Brave profile with the extension running.
 
 ## Not done
 

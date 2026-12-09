@@ -204,7 +204,18 @@ function loadAppearance() {
 const appearance = loadAppearance();
 let storageWarned = false;
 let videoBusy = false;
-const video = byId("videoWallpaper");
+const video = (() => {
+  const host = byId("videoHost");
+  let root = host.shadowRoot;
+  if (!root) {
+    // No declarative shadow DOM: build the same tree by hand.
+    const template = host.querySelector("template");
+    root = host.attachShadow({ mode: "open" });
+    root.append(document.importNode(template.content, true));
+    template.remove();
+  }
+  return root.getElementById("videoWallpaper");
+})();
 const image = byId("wallpaperImage");
 const picker = byId("appearancePresets");
 const backdropInputs = document.querySelectorAll('input[name="wallpaperKind"]');
