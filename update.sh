@@ -34,7 +34,7 @@ if [[ ! -f "$SOURCE_DIR/server.py" || ! -d "$SOURCE_DIR/static" ]]; then
 fi
 for asset in mineralGL/mineral.glsl mineralGL/profiles.js mineralGL/slime.glsl mineralGL/slime-eyes.js \
   mineralGL/riptide.glsl mineralGL/riptide-settings.js mineralGL/retro.glsl mineralGL/retro-games.js \
-  mineralGL/retro-settings.js opalGL/opal.glsl service-worker.js; do
+  mineralGL/retro-settings.js mineralGL/mineral-detail-settings.js opalGL/opal.glsl service-worker.js; do
   if [[ ! -s "$SOURCE_DIR/static/$asset" ]]; then
     echo "Error: downloaded archive is missing static/$asset." >&2
     exit 1

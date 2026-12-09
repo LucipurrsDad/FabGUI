@@ -6,6 +6,7 @@ import { minerals } from "../static/mineralGL/profiles.js";
 import { slimeEyePose } from "../static/mineralGL/slime-eyes.js";
 import { riptideRanges, riptideChecks } from "../static/mineralGL/riptide-settings.js";
 import { retroRanges } from "../static/mineralGL/retro-settings.js";
+import { jadeRanges, patinaRanges } from "../static/mineralGL/mineral-detail-settings.js";
 import { createArcade } from "../static/mineralGL/retro-games.js";
 
 const WIDTH = 1200, HEIGHT = 800;
@@ -27,7 +28,7 @@ const base = {
   slimeTransparency: .30, slimeRefraction: 0, slimeMotion: .65, slimeSwirl: .63, slimeViscosity: .69, slimeDrips: .55,
   slimeBubbles: .62, slimeBubbleSize: 1, slimeBubbleRandomness: .74, slimeGlow: .57, slimeEyeActivity: .52,
   ...initial(riptideRanges), ...riptideChecks,
-  ...initial(retroRanges),
+  ...initial(retroRanges), ...initial(jadeRanges), ...initial(patinaRanges),
   dim: 0, bloom: 0, particles: 0, aurora: 0, grain: 0, vignette: 0,
 };
 
@@ -152,6 +153,8 @@ async function start() {
 
   const select = top.querySelector("#material");
   for (const [index, material] of materials.entries()) select.add(new Option(material.name, index));
+  // ?swatch hides the pictures so the whole card shows the material.
+  if (new URLSearchParams(location.search).has("swatch")) stage.classList.add("swatch");
   const wanted = new URLSearchParams(location.search).get("material");
   const preset = materials.findIndex((material) => material.settings.mineralProfile === wanted || material.kind === wanted);
   select.value = String(Math.max(0, preset));

@@ -2,6 +2,7 @@ import { createGlassScene } from "./liquidGL/glass-scene.js";
 import { minerals, mineralByKey, materialRenderer, amberInclusionDefaults } from "./mineralGL/profiles.js";
 import { riptideRanges, riptideChecks, riptidePresets } from "./mineralGL/riptide-settings.js";
 import { retroRanges, retroChecks, retroPresets } from "./mineralGL/retro-settings.js";
+import { jadeRanges, patinaRanges } from "./mineralGL/mineral-detail-settings.js";
 
 const STORAGE_KEY = "fabgui.appearance.v4";
 const WALLPAPERS = {
@@ -69,6 +70,8 @@ const ranges = {
     ["slimeGlow", "slimeGlow", "Glow", 0, 1, .01, .57, percent],
     ["slimeEyeActivity", "slimeEyeActivity", "Eye Activity", 0, 1, .01, .52, percent],
   ],
+  ...jadeRanges,
+  ...patinaRanges,
   ...riptideRanges,
   ...retroRanges,
   backgroundEffects: [
@@ -280,6 +283,8 @@ function renderSettings() {
   byId("mineralSettings").hidden = material !== "mineral";
   byId("amberOptics").hidden = settings.mineralProfile !== "amber";
   byId("rubyOptics").hidden = settings.mineralProfile !== "ruby";
+  byId("jadeSettings").hidden = settings.mineralProfile !== "jade";
+  byId("patinaSettings").hidden = settings.mineralProfile !== "patina";
   for (const profile of animatedProfiles) {
     byId(`${profile}Settings`).hidden = renderer !== profile;
     byId(`${profile}Rate`).value = settings[`${profile}Rate`];
