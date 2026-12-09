@@ -67,6 +67,12 @@
             <p id="slimeUnavailable" class="appearance-hint" role="status" hidden>SlimeGL could not load its material shader. Standard surfaces are shown.</p>
             <p id="riptideUnavailable" class="appearance-hint" role="status" hidden>RiptideGL could not load its material shader. Standard surfaces are shown.</p>
             <p id="retroUnavailable" class="appearance-hint" role="status" hidden>RetroGL could not load its material shader. Standard surfaces are shown.</p>
+            <label class="appearance-range-label" for="inkMode">Text contrast</label>
+            <select id="inkMode" class="input">
+              <option value="automatic" selected>Automatic — follow the rendered surface</option>
+              <option value="light">Always light text</option>
+              <option value="dark">Always dark text</option>
+            </select>
             <div class="appearance-tabs" role="tablist" aria-label="Appearance sections">
               <button id="backgroundTab" type="button" role="tab" aria-selected="true" aria-controls="backgroundSection">Background</button>
               <button id="glassTab" type="button" role="tab" aria-selected="false" aria-controls="glassSection" tabindex="-1">Glass</button>
@@ -132,6 +138,7 @@
               <div id="mineralSettings" hidden>
                 <label class="appearance-range-label" for="mineralProfile">Mineral</label>
                 <select id="mineralProfile" class="input"></select>
+                <div id="mineralOptics"></div>
                 <div id="amberOptics" hidden></div>
                 <div id="rubyOptics" hidden></div>
                 <div id="jadeSettings" hidden>

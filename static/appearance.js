@@ -47,12 +47,21 @@ const ranges = {
     ["opalSpectrum", "opalSpectrum", "Spectral intensity", 0, 1.5, .01, .84, percent],
     ["opalScale", "opalScale", "Mineral scale", 16, 160, 1, 62, pixels],
     ["opalDepth", "opalDepth", "Internal depth", .15, 2, .01, 1, percent],
+    ["opalIor", "opalIor", "Index of refraction", 1, 2, .01, 1.45, (value) => value.toFixed(2)],
+    ["opalComplexity", "opalComplexity", "Mineral complexity", 0, 1, .01, .78, percent],
+    ["opalParallax", "opalParallax", "Internal parallax", 0, 1.5, .01, .8, percent],
+    ["opalReflectivity", "opalReflectivity", "Surface reflectivity", 0, 1.5, .01, .8, percent],
+    ["opalHighlight", "opalHighlight", "Edge highlight", 0, 2, .01, .88, percent],
   ],
   amberOptics: [
     ["amberInclusionDensity", "amberInclusionDensity", "Inclusion density", 0, 2, .01, amberInclusionDefaults.density,
       (value) => value === 0 ? "Off" : percent(value)],
     ["amberInclusionSize", "amberInclusionSize", "Inclusion size", .5, 1.55, .01, amberInclusionDefaults.size, percent],
     ["amberInclusionDepth", "amberInclusionDepth", "Inclusion depth", 0, 1, .01, amberInclusionDefaults.depth, percent],
+  ],
+  mineralOptics: [
+    ["mineralRefraction", "mineralRefraction", "Refraction", 0, 2, .01, 1, percent],
+    ["mineralViewAngle", "mineralViewAngle", "View angle", -1, 1, .01, 0, (value) => value.toFixed(2)],
   ],
   rubyOptics: [
     ["rubyTransparency", "rubyTransparency", "Transparency", 0, 1, .01, 0, percent],
@@ -101,6 +110,7 @@ const checks = ["wallpaperEnabled", "effectsMotion", "videoPlay", "videoLoop", "
 const animationRates = ["15", "30", "60", "native"];
 const defaults = {
   wallpaperKind: "lines", videoSrc: "", material: "liquid", opalMode: "automatic", mineralProfile: "jade",
+  inkMode: "automatic",
   ...Object.fromEntries(checks.map((key) => [key, true])),
   ...slimeChecks,
   ...riptideChecks,
@@ -142,6 +152,7 @@ function normalize(stored = {}) {
   if (stored.material === "standard") settings.glassEnabled = false;
   if (["liquid", "opal", "mineral"].includes(stored.material)) settings.material = stored.material;
   if (["automatic", "day", "night"].includes(stored.opalMode)) settings.opalMode = stored.opalMode;
+  if (["automatic", "light", "dark"].includes(stored.inkMode)) settings.inkMode = stored.inkMode;
   if (mineralByKey.has(stored.mineralProfile)) settings.mineralProfile = stored.mineralProfile;
   for (const profile of animatedProfiles) {
     const key = `${profile}Rate`;
@@ -283,6 +294,9 @@ function renderSettings() {
   byId("mineralSettings").hidden = material !== "mineral";
   byId("amberOptics").hidden = settings.mineralProfile !== "amber";
   byId("rubyOptics").hidden = settings.mineralProfile !== "ruby";
+  // Jade and Patina carry their own refraction control.
+  byId("mineralOptics").hidden = ["jade", "patina"].includes(settings.mineralProfile) || animatedProfiles.includes(settings.mineralProfile);
+  byId("inkMode").value = settings.inkMode;
   byId("jadeSettings").hidden = settings.mineralProfile !== "jade";
   byId("patinaSettings").hidden = settings.mineralProfile !== "patina";
   for (const profile of animatedProfiles) {
@@ -418,6 +432,7 @@ renderPresets();
 byId("mineralProfile").replaceChildren(...minerals.map(({ key, name, variant }) => new Option(`${name} — ${variant}`, key)));
 glassTypeInputs.forEach((input) => input.addEventListener("change", () => edit("material", input.value)));
 byId("opalMode").addEventListener("change", ({ target }) => edit("opalMode", target.value));
+byId("inkMode").addEventListener("change", ({ target }) => edit("inkMode", target.value));
 byId("mineralProfile").addEventListener("change", ({ target }) => edit("mineralProfile", target.value));
 for (const profile of animatedProfiles) {
   const key = `${profile}Rate`;

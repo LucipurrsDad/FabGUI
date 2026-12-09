@@ -79,6 +79,7 @@ FabGUI/
     │   ├── retro.glsl              RetroGL pixel grid, palette and CRT core
     │   ├── retro-games.js          Eight self-playing games drawing a 160×90 frame
     │   ├── retro-settings.js       RetroGL ranges, switch and presets
+    │   ├── mineral-detail-settings.js  JadeGL and PatinaGL ranges and uniform packing
     │   ├── riptide.glsl                 Portable wave, caustic, foam, and wildlife shading
     │   ├── slime-eyes.js                Deterministic gaze, rest, and blink poses for one pair
     │   └── slime.glsl                   Portable procedural flow, drips, bubbles and eye shading

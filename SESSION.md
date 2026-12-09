@@ -2,6 +2,14 @@
 
 ## Current build stage
 
+JadeGL and PatinaGL were rebuilt (see `docs/material-refinement.md`): new
+procedural stone and oxidation, 32 controls, per-surface variation. OpalGL and
+the minerals gained the controls that were hardcoded. Text contrast follows the
+rendered frame with hysteresis and a manual override. Installed locally. The
+video-background defect was not reproduced. Reference photographs were not
+available; the materials still need comparing against them.
+
+
 RetroGL is merged to `main` and installed locally. `demo/` is a static page
 that draws eight invented library cards with the app's renderer and shader
 files from `static/`, with a dropdown for all fifteen materials. Checked in

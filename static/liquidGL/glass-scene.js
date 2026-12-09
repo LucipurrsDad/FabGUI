@@ -302,6 +302,55 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     if (changed || !renderer.frameSize) renderer.uploadFrame(arcade.frame, arcade.width, arcade.height);
   }
 
+  // Text colour follows what is actually on screen. Twice a second the
+  // composited frame is reduced to 24x24 and the luminance under the glass
+  // surfaces is averaged; the polarity only flips once that average has
+  // clearly crossed over (hysteresis), so video and animated materials do
+  // not make the text flicker. The material's nominal polarity is the start.
+  const inkProbe = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(24, 24).getContext("2d", { willReadFrequently: true }) : null;
+  let inkLight = null, inkMaterial, inkDue = 0;
+  function inkPolarity(nominal, material, now) {
+    if (settings.inkMode === "light") return false;
+    if (settings.inkMode === "dark") return true;
+    if (material === "standard" || !inkProbe) return nominal;
+    // A different material, mineral or opal variant starts from its own polarity.
+    const surface = `${material}:${settings.mineralProfile}:${nominal}`;
+    if (inkLight === null || surface !== inkMaterial) {
+      inkLight = nominal;
+      inkMaterial = surface;
+      inkDue = now + 250;
+      // A static material may not paint again on its own; look twice more.
+      setTimeout(invalidate, 320);
+      setTimeout(invalidate, 900);
+      return inkLight;
+    }
+    if (now < inkDue) return inkLight;
+    inkDue = now + 500;
+    try {
+      inkProbe.drawImage(canvas, 0, 0, 24, 24);
+      const pixels = inkProbe.getImageData(0, 0, 24, 24).data;
+      const { width, height } = stage.getBoundingClientRect();
+      let sum = 0, count = 0;
+      for (const element of [...regular, ...grid.querySelectorAll(".asset-card")].slice(0, 80)) {
+        const box = element.getBoundingClientRect();
+        // The text of a card sits in its lower part, below the picture.
+        const x = Math.floor((box.left + box.width / 2) / width * 24), y = Math.floor((box.bottom - 40) / height * 24);
+        if (x < 0 || y < 0 || x > 23 || y > 23) continue;
+        const at = (y * 24 + x) * 4;
+        sum += (.2126 * pixels[at] + .7152 * pixels[at + 1] + .0722 * pixels[at + 2]) / 255;
+        count++;
+      }
+      if (count >= 2) {
+        const level = sum / count;
+        if (!inkLight && level > .60) inkLight = true;
+        else if (inkLight && level < .44) inkLight = false;
+      }
+    } catch (error) {
+      // A failed read keeps the current polarity.
+    }
+    return inkLight;
+  }
+
   function renderSlime(eyesBox) {
     const [time, flow, eyes] = clocks.slime.phases;
     if (!eyesBox || !settings.slimeEyes) return { time, flow };
@@ -448,9 +497,9 @@ export function createGlassScene({ canvas, image, video, grid, paths, onFailure,
     if (nextVisible && (nextVisible !== visibleAnimation || Boolean(eyesBox) !== Boolean(stats.eyeHosts))) schedule();
     visibleAnimation = nextVisible;
     root.classList.toggle("glass-ready", material !== "standard");
-    const light = material === "opal" && night < .5
+    const nominal = material === "opal" && night < .5
       || material === "mineral" && mineralByKey.get(settings.mineralProfile)?.light;
-    root.classList.toggle("light-optics", Boolean(light));
+    root.classList.toggle("light-optics", inkPolarity(Boolean(nominal), material, now));
     Object.assign(stats, { frames: stats.frames + 1, cards: cardCount, overlays: shownOverlays,
       eyeHosts: Number(Boolean(eyesBox)), wildlifeHosts: Number(wildlifeHost) });
     mediaSource = source;
