@@ -61,6 +61,10 @@ Checked by changing the value and reading pixels under a card: Patina coverage, 
 
 mineralGL for KDE has the same Jade and Patina parameters in its settings module. Its OpalGL already exposed all eleven values.
 
+## Per-material memory
+
+Most materials have controls of their own, so their tuning already survived a switch. Two groups were shared: OpalGL's controls between Milky and Black Opal, and the general mineral controls (refraction, view angle) between Sapphire, Ruby, Amber, Labradorite, Obsidian, Fluorite and Agate. Each of those surfaces now keeps its own copy (`tuning` in the saved appearance): leaving one stores its values, returning brings them back, and a surface not tuned yet starts from what is on screen. Checked in Chromium for Sapphire/Agate and Milky/Black Opal, including after a reload.
+
 ## Text contrast
 
 The text colour used to follow the material's name. It now follows the frame: twice a second the composited canvas is reduced to 24×24 and the luminance under the text area of the visible cards is averaged. The colour only flips after that average has clearly crossed over (above 0.60 for dark text, below 0.44 for light), so video and animated materials do not make it flicker. A material starts from its nominal colour. **Appearance → Text contrast** offers Automatic (default), Always light and Always dark.

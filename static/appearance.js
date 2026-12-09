@@ -118,6 +118,7 @@ const defaults = {
   ...Object.fromEntries(animatedProfiles.map((profile) => [`${profile}Rate`, "30"])),
   ...Object.fromEntries(Object.values(ranges).flat().map(([key, , , , , , initial]) => [key, initial])),
   gemstones: gemstoneDefaults,
+  tuning: {},
 };
 const presets = [
   ["Clear Glass", { tint: 16, glassFrost: 0, dispersion: .16 }],
@@ -137,6 +138,9 @@ const presets = [
 const $ = (selector) => document.querySelector(selector);
 const byId = (id) => document.getElementById(id);
 const status = (message) => { byId("wallpaperStatus").textContent = message; };
+
+const detailProfiles = ["jade", "patina", ...animatedProfiles];
+const tuningRanges = (slot) => slot.endsWith("-opal") ? ranges.opalOptics : ranges.mineralOptics;
 
 function normalize(stored = {}) {
   const settings = { ...defaults };
@@ -166,6 +170,12 @@ function normalize(stored = {}) {
     }
     return [profile, values];
   }));
+  settings.tuning = {};
+  for (const [slot, values] of Object.entries(stored.tuning ?? {})) {
+    if (!slot.endsWith("-opal") && (!mineralByKey.has(slot) || detailProfiles.includes(slot)) || !values) continue;
+    settings.tuning[slot] = Object.fromEntries(tuningRanges(slot).map(([key, , , min, max, , initial]) =>
+      [key, Number.isFinite(values[key]) ? Math.min(max, Math.max(min, values[key])) : initial]));
+  }
   return settings;
 }
 
@@ -339,8 +349,29 @@ function renderSettings() {
   persist();
 }
 
+// Opal's controls serve both Milky and Black Opal, and the general mineral
+// controls serve seven stones. Each of those surfaces keeps its own copy:
+// leaving one stores its values, returning to it brings them back. Every
+// other material already has controls of its own.
+function tuningSlot(settings, night = automaticNight.matches) {
+  if (settings.material === "opal") {
+    return settings.opalMode === "night" || settings.opalMode === "automatic" && night ? "black-opal" : "milky-opal";
+  }
+  return settings.material === "mineral" && !detailProfiles.includes(settings.mineralProfile) ? settings.mineralProfile : null;
+}
+function swapTuning(before, after) {
+  if (before === after) return;
+  const settings = appearance.current;
+  const tuning = { ...settings.tuning };
+  if (before) tuning[before] = Object.fromEntries(tuningRanges(before).map(([key]) => [key, settings[key]]));
+  if (after && tuning[after]) Object.assign(settings, tuning[after]);
+  settings.tuning = tuning;
+}
+
 function edit(key, value) {
+  const before = tuningSlot(appearance.current);
   appearance.current[key] = value;
+  swapTuning(before, tuningSlot(appearance.current));
   picker.value = "";
   renderSettings();
 }
@@ -450,10 +481,14 @@ for (const profile of animatedProfiles) {
   byId(key).addEventListener("change", ({ target }) => edit(key, target.value));
 }
 automaticNight.addEventListener("change", () => {
-  if (appearance.current.material === "opal" && appearance.current.opalMode === "automatic") renderSettings();
+  if (appearance.current.material !== "opal" || appearance.current.opalMode !== "automatic") return;
+  swapTuning(tuningSlot(appearance.current, !automaticNight.matches), tuningSlot(appearance.current));
+  renderSettings();
 });
 byId("resetOpal").addEventListener("click", () => {
   for (const [key] of ranges.opalOptics) appearance.current[key] = defaults[key];
+  const { "milky-opal": milky, "black-opal": black, ...tuning } = appearance.current.tuning ?? {};
+  appearance.current.tuning = tuning;
   appearance.current.gemstones = {
     ...appearance.current.gemstones,
     "milky-opal": gemstoneDefaults["milky-opal"],
