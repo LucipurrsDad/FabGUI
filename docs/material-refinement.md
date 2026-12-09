@@ -73,11 +73,11 @@ Limit: only the cards are sampled. The header and filter bar are separate layers
 
 Symptom: with a video background the material appears on the cards and filter bar for a moment after launch, then disappears, while the header keeps it. It happened in the everyday browser profile and not in a private window or a clean profile.
 
-Likely cause (read from the extension's code, not yet confirmed in the affected profile): a video-upscaler extension finds every `<video>` in the page and mounts its own canvas next to it. FabGUI's clip is only a texture source and sits inside the background stage, so that canvas covered the stage canvas, which is where the cards and filter bar are drawn. The header draws into its own canvas above the stage and was not covered.
+Cause (read from the extension's code; the material stays in the affected profile now that the extension is out of the way): a video-upscaler extension finds every `<video>` in the page and mounts its own canvas next to it. FabGUI's clip is only a texture source and sits inside the background stage, so that canvas covered the stage canvas, which is where the cards and filter bar are drawn. The header draws into its own canvas above the stage and was not covered.
 
 Change: the clip now lives in a shadow root (`#videoHost`), where `document.querySelectorAll("video")` does not reach it, and the stage hides any child that is not one of FabGUI's own layers. The video still plays and the material and scheduler are unchanged.
 
-Checked in Chromium: the clip plays from the shadow root, frames keep uploading, the page reports no `<video>` to outside scripts, and an element injected into the stage is not displayed. Not checked: the affected Brave profile with the extension running.
+Checked in Chromium: the clip plays from the shadow root, frames keep uploading, the page reports no `<video>` to outside scripts, and an element injected into the stage is not displayed. Not confirmed: whether this change alone is enough with the extension still enabled for the site.
 
 ## Not done
 
