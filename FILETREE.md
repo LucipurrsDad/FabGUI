@@ -4,7 +4,7 @@
 FabGUI/
 ├── .gitignore                         Ignore caches and local video files
 ├── FILETREE.md                        Repository layout and file purposes
-├── LICENSE                            GNU GPL v3
+├── LICENSE                            GNU Affero GPL v3
 ├── README.md                          Installation, PWA, appearance and troubleshooting
 ├── SESSION.md                         Local release progress and verification
 ├── Screenshot_20261126_030158.png      Existing UI screenshot

@@ -248,4 +248,4 @@ change settings, start downloads, or read your library through FabGUI.
 
 ## License
 
-GPL-3.0
+AGPL-3.0-or-later. Versions published before December 8, 2026 were released under GPL-3.0 and remain available under it. The liquid glass optics adapt NaughtyDuk's liquidGL, which is MIT-licensed.
