@@ -2,6 +2,12 @@
 
 ## Current build stage
 
+RetroGL is merged to `main` and installed locally. `demo/` is a static page
+that draws eight invented library cards with the app's renderer and shader
+files from `static/`, with a dropdown for all fifteen materials. Checked in
+Chromium with no console errors (LiquidGL, Milky Opal, SlimeGL, RetroGL).
+
+
 RetroGL is FabGUI profile 11 on branch `retrogl` (not pushed, not installed):
 eight self-playing games simulated in `retro-games.js`, a portable CRT core in
 `retro.glsl`, eleven controls and four presets. The games ran 4,500 steps each

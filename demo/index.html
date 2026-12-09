@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FabGUI · Live material demo</title>
+<style>
+  :root { color-scheme: dark; font: 16px system-ui, sans-serif; color: #edf3ff; background: #0c101b; }
+  body { max-width: 1232px; margin: 0 auto; padding: 24px 16px; }
+  .intro { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 1.5rem; }
+  a { color: #b1ddff; }
+  p { color: #bfcbe1; }
+  [hidden] { display: none !important; }
+  /* The stage is laid out at 1200 by 800 logical pixels and scaled to fit. */
+  #frame { position: relative; width: 100%; aspect-ratio: 1200 / 800; border-radius: 16px; overflow: hidden; background: #1d2129; }
+  #stage { position: absolute; left: 0; top: 0; width: 1200px; height: 800px; transform-origin: 0 0; --ink: #f2f5fb; --soft: #cdd5e3; --chip: rgba(10, 14, 22, .55); --line: rgba(255, 255, 255, .16); }
+  #stage.light { --ink: #15181e; --soft: #3a4150; --chip: rgba(255, 255, 255, .55); --line: rgba(0, 0, 0, .16); }
+  #glass, .plate { position: absolute; display: block; }
+  #glass { inset: 0; width: 1200px; height: 800px; }
+  .pane { position: absolute; box-sizing: border-box; color: var(--ink); border: 1px solid var(--line); }
+  .top { display: flex; align-items: center; gap: 14px; padding: 0 20px; }
+  .brand { font-size: 22px; font-weight: 700; }
+  .brand em { font-style: normal; color: #d6ef78; }
+  .top label { margin-left: auto; display: flex; align-items: center; gap: 10px; font-weight: 600; position: relative; z-index: 2; }
+  select { font: inherit; padding: 7px 10px; border-radius: 10px; color: #f2f5fb; background: #161b25; border: 1px solid #ffffff33; }
+  .bar { display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+  .field { height: 34px; border-radius: 10px; background: var(--chip); border: 1px solid var(--line); color: var(--soft);
+           display: flex; align-items: center; padding: 0 12px; font-size: 14px; }
+  .field.search { flex: 1; }
+  .card { overflow: hidden; display: flex; flex-direction: column; }
+  .card svg { display: block; width: 100%; height: 150px; }
+  .card h2 { margin: 12px 14px 8px; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px #0006; }
+  #stage.light .card h2 { text-shadow: none; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 14px; }
+  .chips span { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--chip); border: 1px solid var(--line); color: var(--ink); }
+  .chips span:first-child { color: #7db7ff; }
+  #stage.light .chips span:first-child { color: #1456b8; }
+</style>
+<div class="intro">
+  <h1>FabGUI · Live material demo</h1>
+  <a href="https://github.com/LucipurrsDad/FabGUI">View source</a>
+</div>
+<div id="frame">
+  <div id="stage">
+    <canvas id="glass" width="1200" height="800" role="img" aria-label="Sample library cards drawn in the selected glass material"></canvas>
+  </div>
+</div>
+<p id="status">Loading the materials…</p>
+<noscript><p>The demo needs JavaScript and WebGL 2.</p></noscript>
+<script type="module" src="demo.js"></script>
+</html>

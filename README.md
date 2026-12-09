@@ -2,6 +2,8 @@
 
 Browse and download your owned Epic Games / Fab library on Linux. FabGUI pairs [FabCLI](https://github.com/zirklerite/FabCLI) with a searchable card grid, refractive glass and opal materials, and an installable desktop window that launches from KDE Plasma.
 
+**[Try the materials in your browser ↗](https://lucipurrsdad.github.io/FabGUI/demo/)** · sample library cards drawn by FabGUI's own renderer, with a dropdown for every glass, opal and mineral material. No Fab account or backend is involved.
+
 
 ![Ten-second loop showing Crystal, Prism and Aurora glass over moving colored contours](docs/demos/fabgui-showcase.webp)
 

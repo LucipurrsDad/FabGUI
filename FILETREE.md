@@ -13,6 +13,9 @@ FabGUI/
 ├── server.py                          Loopback HTTP service, FabCLI jobs and background videos
 ├── settings.json                      Default local FabCLI and download directory settings
 ├── update.sh                          Updater for the latest public main archive
+├── demo/
+│   ├── index.html                     Live material demo page (GitHub Pages)
+│   └── demo.js                        Sample cards and material dropdown on the app's renderer
 ├── backgrounds/
 │   ├── Gold-Gate-wallpaper-dark.png     Dark Gold-Gate source wallpaper
 │   ├── Gold-Gate-wallpaper.png          Light Gold-Gate source wallpaper
