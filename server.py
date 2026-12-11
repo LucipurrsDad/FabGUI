@@ -16,6 +16,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 APP_DIR = Path(__file__).resolve().parent
+UI_STATE_PATH = APP_DIR / "ui-state.json"
+# Browser-side view state mirrored on the server, so a new browser profile (FabGUI's own app window) starts with the
+# same look. Only these localStorage keys, each a JSON string; nothing else is accepted.
+UI_STATE_KEYS = ("fabgui.appearance.v4", "fabgui.libraryView.v1")
+UI_STATE_MAX = 512 * 1024
 SETTINGS_PATH = APP_DIR / "settings.json"
 STATIC_DIR = APP_DIR / "static"
 BACKGROUNDS_DIR = STATIC_DIR / "backgrounds"
@@ -108,6 +113,38 @@ def load_settings():
                 SETTINGS["extra_download_roots"] = [str(root) for root in saved["extra_download_roots"]]
     except Exception:
         pass
+
+
+def load_ui_state():
+    try:
+        saved = json.loads(UI_STATE_PATH.read_text())
+        return {key: saved[key] for key in UI_STATE_KEYS if isinstance(saved.get(key), str)}
+    except Exception:
+        return {}
+
+
+def save_ui_state(update):
+    """Merge validated keys into ui-state.json (atomic replace). Returns an error message or None."""
+    if not isinstance(update, dict) or not update:
+        return "expected an object of view-state keys"
+    state = load_ui_state()
+    for key, value in update.items():
+        if key not in UI_STATE_KEYS:
+            return f"unknown view-state key {key!r}"
+        if not isinstance(value, str) or len(value) > UI_STATE_MAX:
+            return f"{key} must be a JSON string under {UI_STATE_MAX} bytes"
+        try:
+            json.loads(value)
+        except ValueError:
+            return f"{key} is not valid JSON"
+        state[key] = value
+    tmp = UI_STATE_PATH.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps(state))
+        os.replace(tmp, UI_STATE_PATH)
+    except OSError:
+        return "failed to write ui-state.json"
+    return None
 
 
 def save_settings():
@@ -764,6 +801,8 @@ class FabGuiHandler(BaseHTTPRequestHandler):
                                         "time": time.time()})
         if path == "/api/settings":
             return self._send_json(200, dict(SETTINGS))
+        if path == "/api/ui-state":
+            return self._send_json(200, {"ok": True, "state": load_ui_state()})
         if path == "/api/auth/status":
             res = parse_fab_result(run_fab(["auth", "status"]))
             data = res.get("data") or {}
@@ -847,6 +886,11 @@ class FabGuiHandler(BaseHTTPRequestHandler):
                 return self._send_json(503, {"ok": False, "message": str(error)})
             return self._send_json(200, {"ok": True})
         body = self._read_body()
+        if path == "/api/ui-state":
+            problem = save_ui_state(body)
+            if problem:
+                return self._send_json(400, {"ok": False, "message": problem})
+            return self._send_json(200, {"ok": True})
         if path == "/api/auth/logout":
             res = parse_fab_result(run_fab(["auth", "logout"]))
             return self._send_json(200, {"ok": res["ok"], "kind": res.get("kind"),

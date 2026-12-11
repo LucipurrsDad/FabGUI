@@ -133,6 +133,7 @@ if [[ -f "$FABGUI_DIR/static/backgrounds/user-video.mp4" && ! -e "$FABGUI_DIR/us
   mv "$FABGUI_DIR/static/backgrounds/user-video.mp4" "$FABGUI_DIR/user-video.mp4"
 fi
 install -m 755 "$SCRIPT_DIR/server.py" "$FABGUI_DIR/server.py"
+install -m 755 "$SCRIPT_DIR/fabgui-app" "$FABGUI_DIR/fabgui-app"
 rm -rf "$FABGUI_DIR/static"
 cp -a "$SCRIPT_DIR/static" "$FABGUI_DIR/static"
 if [[ ! -e "$FABGUI_DIR/settings.json" && -f "$SCRIPT_DIR/settings.json" ]]; then
@@ -164,6 +165,38 @@ if [[ -f "$HOME/.bashrc" ]] && ! grep -Fq 'export PATH="$HOME/.local/bin:$PATH"'
   printf '\n# User-installed commands such as FabCLI\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$HOME/.bashrc"
 fi
 
+# Desktop window: FabGUI in its own browser process (see fabgui-app). Plasma matches the window to this entry by its
+# Wayland app id, which Chromium-family browsers derive from the browser name and the app URL.
+app_browser=""
+for candidate in brave brave-browser chromium chromium-browser google-chrome-stable google-chrome; do
+  if command -v "$candidate" >/dev/null 2>&1; then app_browser="$candidate"; break; fi
+done
+case "$app_browser" in
+  brave|brave-browser) wm_prefix=brave ;;
+  chromium|chromium-browser) wm_prefix=chromium ;;
+  google-chrome-stable|google-chrome) wm_prefix=chrome ;;
+  *) wm_prefix=chromium ;;
+esac
+APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+ICON_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
+mkdir -p "$APPS_DIR" "$ICON_DIR"
+install -m 644 "$SCRIPT_DIR/static/icons/fabgui.svg" "$ICON_DIR/fabgui.svg"
+cat > "$APPS_DIR/fabgui.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=FabGUI
+GenericName=Fab Library Downloader
+Comment=Browse and download your Fab / Epic Games library
+Exec="$FABGUI_DIR/fabgui-app"
+Icon=fabgui
+Terminal=false
+Categories=Development;Graphics;
+StartupNotify=true
+StartupWMClass=${wm_prefix}-127.0.0.1__-Default
+EOF
+command -v update-desktop-database >/dev/null && update-desktop-database -q "$APPS_DIR" || true
+[[ -z "$app_browser" ]] && echo "Note: no Chromium-based browser found; the FabGUI window needs Brave, Chromium or Chrome." >&2
+
 systemctl --user daemon-reload
 # Remove the old default.target link when upgrading an existing installation.
 systemctl --user reenable fabgui.service
@@ -171,5 +204,5 @@ systemctl --user restart fabgui.service
 
 echo
 echo "==> FabGUI installed"
-echo "==> Open http://127.0.0.1:8000"
+echo "==> Start FabGUI from your application menu (or open http://127.0.0.1:8000)"
 echo "==> After a fresh shell login, verify: fabcli --help"

@@ -88,9 +88,13 @@ If your desktop does not activate systemd's `graphical-session.target`, run `sys
 
 Open <http://127.0.0.1:8000> after installation.
 
-### Install FabGUI as a desktop app
+### FabGUI desktop window
 
-Open <http://127.0.0.1:8000> in Brave, Chrome, or another Chromium-compatible browser. Click **Install FabGUI** when offered, or install it from the browser’s address bar or menu. The browser opens FabGUI in a standalone window and adds it to the desktop application launcher. On KDE Plasma, find **FabGUI** in Applications and pin it to your panel if you want. The [graphite FAB icon](static/icons/fabgui.svg) ships with the app. Use the same URL and browser profile to keep your appearance settings.
+The installer adds **FabGUI** to your application menu (`~/.local/share/applications/fabgui.desktop`, launcher `~/.local/share/fabgui/fabgui-app`). It opens FabGUI as an app window in Brave, Chromium or Chrome, in its own browser process with a private profile (`~/.local/share/fabgui/app-profile`). On KDE Plasma, pin it to your panel if you want. The [graphite FAB icon](static/icons/fabgui.svg) ships with the app. Set `FABGUI_BROWSER` to choose the browser.
+
+Why its own process: KDE Plasma attaches a browser's media player to the taskbar previews of all windows of that browser process. As a regular browser-installed web app, FabGUI's preview showed whatever that browser was playing (for example a YouTube video or the YouTube app). The private profile also keeps browser extensions away from FabGUI.
+
+Appearance settings and library filters are kept on the local server (`~/.local/share/fabgui/ui-state.json`) as well as in the browser, so the FabGUI window and any browser tab show the same look. If you installed FabGUI from the browser before, open that old app once after updating so it copies its settings to the server, then remove it from the browser's app menu and use the new **FabGUI** entry.
 
 The desktop app still uses the local `fabgui.service` and FabCLI. Fab downloads require the local backend and an internet connection. The service worker does not cache files or handle API requests.
 
@@ -141,7 +145,7 @@ curl -fsS http://127.0.0.1:8000/ | grep -n 'header-sort-tabs'
 
 To run without systemd, use `python3 ~/.local/share/fabgui/server.py` and make sure no other process is already listening on port 8000.
 
-To uninstall, use the browser's app menu to remove the desktop app. Run `systemctl --user disable --now fabgui.service`, remove `~/.config/systemd/user/fabgui.service`, and run `systemctl --user daemon-reload`. You can then remove `~/.local/share/fabgui` if you no longer need the server files, settings, or saved video. FabCLI and your downloaded assets are separate.
+To uninstall, remove `~/.local/share/applications/fabgui.desktop` (and any browser-installed FabGUI app from the browser's app menu). Run `systemctl --user disable --now fabgui.service`, remove `~/.config/systemd/user/fabgui.service`, and run `systemctl --user daemon-reload`. You can then remove `~/.local/share/fabgui` if you no longer need the server files, settings, saved look, window profile or saved video. FabCLI and your downloaded assets are separate.
 
 ## Appearance settings
 
@@ -239,7 +243,9 @@ change settings, start downloads, or read your library through FabGUI.
 - `qt/opalGL/` — reusable Qt Quick OpalGL component, compiled shader, and native preview.
 - `static/engine-sort.js` — engine-cap filter/sort overrides.
 - `static/LIQUIDGL-NOTICE.txt` — liquidGL attribution and license notice.
-- `static/manifest.json`, `static/install-app.js`, `static/service-worker.js`, and `static/icons/` — desktop PWA integration.
+- `fabgui-app` — opens the FabGUI desktop window in its own browser process.
+- `static/ui-state.js` — mirrors appearance and filters on the server so every browser profile shows the same FabGUI.
+- `static/manifest.json`, `static/install-app.js`, `static/service-worker.js`, and `static/icons/` — browser install support and icons.
 - `static/backgrounds/` — Gold-Gate and 40th Anniversary wallpapers.
 - `backgrounds/` — project source wallpapers (synced to static/backgrounds/).
 - `settings.json` — runtime settings.

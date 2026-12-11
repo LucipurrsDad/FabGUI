@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# FabGUI desktop window.
+#
+# Opens FabGUI as an app window in its OWN Chromium-family browser process (a private profile under
+# ~/.local/share/fabgui/app-profile). Sharing the user's everyday browser process made KDE Plasma attach that
+# browser's media player (for example a YouTube video or YouTube app) to FabGUI's taskbar preview, because Plasma
+# matches media players to windows by process. The private profile also keeps browser extensions away from FabGUI.
+# Appearance and filters are mirrored on the local server (static/ui-state.js), so they carry over.
+set -euo pipefail
+
+port="${FABGUI_PORT:-8000}"
+profile="${FABGUI_APP_PROFILE:-$HOME/.local/share/fabgui/app-profile}"
+
+browser="${FABGUI_BROWSER:-}"
+if [[ -z "$browser" ]]; then
+  for candidate in brave brave-browser chromium chromium-browser google-chrome-stable google-chrome vivaldi-stable microsoft-edge-stable; do
+    if command -v "$candidate" >/dev/null 2>&1; then browser="$candidate"; break; fi
+  done
+fi
+if [[ -z "$browser" ]]; then
+  msg="FabGUI needs a Chromium-based browser (Brave, Chromium or Chrome). Set FABGUI_BROWSER to its command."
+  command -v notify-send >/dev/null && notify-send "FabGUI" "$msg"
+  echo "$msg" >&2
+  exit 1
+fi
+
+mkdir -p "$profile"
+exec "$browser" \
+  --user-data-dir="$profile" \
+  --app="http://127.0.0.1:${port}/" \
+  --class=FabGUI --name=FabGUI \
+  --no-first-run --no-default-browser-check \
+  --disable-features=MediaSessionService,HardwareMediaKeyHandling \
+  "$@"

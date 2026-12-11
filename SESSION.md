@@ -1,5 +1,12 @@
 # Session Tracker — FabGUI
 
+## 2026-12-10 — Desktop window in its own browser process
+
+- **Bug:** the Plasma taskbar preview of the browser-installed FabGUI app showed the YouTube video playing in Brave. Cause (checked over D-Bus): Brave publishes one MPRIS player per browser process and Plasma attaches it to every window of that process; FabGUI and the YouTube app were both PWAs in the same Brave process.
+- **Fix:** `fabgui-app` opens FabGUI with `--app` in a private profile (`~/.local/share/fabgui/app-profile`), i.e. its own process, with the media session service off. `install.sh` installs it plus `fabgui.desktop` (StartupWMClass = Wayland app id `<browser>-127.0.0.1__-Default`) and the icon.
+- **Settings carry over:** `static/ui-state.js` (loaded first) mirrors `fabgui.appearance.v4` and `fabgui.libraryView.v1` to `POST/GET /api/ui-state` (`ui-state.json`, validated keys, guarded like the other POSTs). A fresh profile is filled before appearance.js reads localStorage; an older profile seeds the server once.
+- **Verified:** new window in its own process with no MPRIS player; owner confirmed the taskbar preview shows FabGUI; the fresh profile came up with the owner's look (mineral, video wallpaper, 2 presets, UE 5.6 filter); cross-origin and unknown-key writes refused.
+
 ## Current build stage
 
 JadeGL and PatinaGL were rebuilt (see `docs/material-refinement.md`): new

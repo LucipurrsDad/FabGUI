@@ -10,7 +10,8 @@ FabGUI/
 ├── Screenshot_20261126_030158.png      Existing UI screenshot
 ├── Screenshot_20261126_030433.png      Existing UI screenshot
 ├── install.sh                         Userspace installer for pacman, apt, and DNF distributions
-├── server.py                          Loopback HTTP service, FabCLI jobs and background videos
+├── fabgui-app                         Desktop window launcher: FabGUI in its own browser process (private profile)
+├── server.py                          Loopback HTTP service, FabCLI jobs, background videos and saved view state (ui-state.json)
 ├── settings.json                      Default local FabCLI and download directory settings
 ├── update.sh                          Updater for the latest public main archive
 ├── demo/
@@ -49,6 +50,7 @@ FabGUI/
 │       └── opal.frag.qsb              Compiled Qt shader pack
 └── static/
     ├── LIQUIDGL-NOTICE.txt             Attribution for the adapted LiquidGL optics
+    ├── ui-state.js                    Mirrors appearance and filters on the server; loads first
     ├── app.js                         Library, filters, jobs, downloads and authentication UI
     ├── appearance.css                 Optical layers and tabbed appearance panel styling
     ├── appearance.js                  Appearance controls, settings migration and presets
